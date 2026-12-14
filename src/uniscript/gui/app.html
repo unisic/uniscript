@@ -83,11 +83,17 @@
     -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .card .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .card .chips:empty { display: none; }
-  .tick { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px;
-    border-radius: 50%; border: 2px solid var(--hover); display: grid; place-items: center;
-    font-size: 11px; line-height: 1; color: var(--bg); }
-  .card.picked .tick { background: var(--blue); border-color: var(--blue); }
-  .card.removing .tick { background: var(--red); border-color: var(--red); }
+  /* The tick is its own button next to the card: a 30px target around an 18px circle. */
+  .cell { position: relative; display: grid; }
+  .tick { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0;
+    border-radius: 50%; background: none; display: grid; place-items: center; }
+  .tick:hover { background: none; }
+  .tick span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--hover);
+    display: grid; place-items: center; font-size: 11px; line-height: 1; color: var(--bg);
+    transition: border-color .12s, background-color .12s; }
+  .tick:hover span { border-color: var(--blue); }
+  .card.picked + .tick span { background: var(--blue); border-color: var(--blue); }
+  .card.removing + .tick span { background: var(--red); border-color: var(--red); }
   .chip { font-size: 11.5px; border-radius: 999px; padding: 0 8px; background: var(--panel-2);
     color: var(--muted); }
   .chip.ok { color: var(--green); } .chip.med { color: var(--amber); }
@@ -150,7 +156,7 @@
   .switch[aria-checked="true"]:active .thumb { transform: translateX(13px); }
   .switch[aria-checked="false"] .lbl2 { color: var(--amber); font-weight: 600; }
   @media (prefers-reduced-motion: reduce) {
-    .switch .track, .switch .thumb, .card { transition: none; }
+    .switch .track, .switch .thumb, .card, .tick span { transition: none; }
   }
 
   #logwrap { grid-area: log; display: none; max-height: 200px; }
@@ -201,7 +207,8 @@
   <button class="dismiss" id="intro-close">Got it</button>
   <strong>New here? Three steps:</strong>
   <ol>
-    <li>Click what you want; a blue border means it is picked, the right pane explains it.</li>
+    <li>Click a task to read what it does; click it again, or its circle, to pick it.
+      A blue border means it is picked.</li>
     <li>Press <strong>Review and run</strong> to read the exact commands first.</li>
     <li>Confirm, and only then anything happens. With <strong>Dry run</strong> on,
       nothing is ever changed. Quick setup picks a sensible starter set for you.</li>
@@ -209,7 +216,7 @@
 </div>
 <nav class="pane" id="nav"></nav>
 <main class="pane" id="list"></main>
-<aside class="pane" id="detail"><p style="color:var(--muted)">Click anything to pick it and see what it does.</p></aside>
+<aside class="pane" id="detail"><p style="color:var(--muted)">Click anything to read what it does.</p></aside>
 <div class="actions">
   <button class="quick" id="btn-quick"
     title="A guided post-install baseline for this machine: repositories, drivers, codecs, update and the safe tweaks.">Quick setup</button>
@@ -333,14 +340,16 @@ function chipsOf(t) {
 function card(t) {
   const picked = selected.has(t.id);
   const removing = removeSet.has(t.id);
-  return `<div class="card ${picked ? "picked" : ""} ${removing ? "removing" : ""}
+  return `<div class="cell"><div class="card ${picked ? "picked" : ""} ${removing ? "removing" : ""}
       ${t.id === currentTask ? "current" : ""}" data-id="${t.id}" tabindex="0"
-      role="checkbox" aria-checked="${picked}" aria-label="${esc(t.title)}">
+      role="button" aria-label="${esc(t.title)}: show the description">
     ${iconTile(t)}
     <span class="txt"><span class="title">${esc(t.title)}</span>
       <span class="sum">${esc(t.summary)}</span>
-      <span class="chips">${chipsOf(t)}</span></span>
-    <span class="tick">${removing ? "✗" : picked ? "✓" : ""}</span></div>`;
+      <span class="chips">${chipsOf(t)}</span></span></div>
+    <button type="button" class="tick" data-id="${t.id}" role="checkbox" aria-checked="${picked}"
+      aria-label="pick ${esc(t.title)}" title="${removing ? "Keep it installed" : picked ? "Remove from your picks" : "Add to your picks"}">
+      <span>${removing ? "✗" : picked ? "✓" : ""}</span></button></div>`;
 }
 
 function renderList() {
@@ -368,19 +377,31 @@ function renderList() {
     const id = el.dataset.id;
     el.onclick = () => activate(id);
     el.onkeydown = (event) => {
-      if (event.key === " " || event.key === "Enter") { event.preventDefault(); activate(id); }
+      if (event.key === "Enter") { event.preventDefault(); activate(id); }
+      if (event.key === " ") { event.preventDefault(); tick(id); }
     };
   }
+  for (const el of $("list").querySelectorAll(".tick")) el.onclick = () => tick(el.dataset.id);
 }
 
-// One click picks a task and shows it. Done tasks and uninstall marks only show:
+// The first click on a card only opens its description; a second click on the
+// open card picks it. Done tasks and uninstall marks never toggle from the card:
 // running them again or keeping them is a choice made in the detail pane.
 function activate(id) {
   const t = state.tasks.find((task) => task.id === id);
+  const open = currentTask === id;
   currentTask = id;
-  if (t.applied !== true && !removeSet.has(id)) toggle(id);
+  if (open && t.applied !== true && !removeSet.has(id)) toggle(id);
   else render();
   $("list").querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.focus();
+}
+
+// The tick picks at once, for people who know what they want. On an uninstall
+// mark it drops the mark instead.
+function tick(id) {
+  if (removeSet.has(id)) { removeSet.delete(id); render(); }
+  else toggle(id);
+  $("list").querySelector(`.tick[data-id="${CSS.escape(id)}"]`)?.focus();
 }
 
 function toggle(id) {
