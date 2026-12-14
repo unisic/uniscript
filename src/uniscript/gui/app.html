@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>uniscript</title>
+<link rel="icon" id="favicon" type="image/svg+xml">
 <style>
   /* Tokyo Night, the same roles as the TUI palette. */
   :root {
@@ -43,8 +44,8 @@
 
   header { grid-area: top; display: flex; align-items: center; gap: 12px;
     background: var(--panel); margin: 0 -8px; padding: 8px 16px; }
-  header .brand { font-weight: 700; }
-  header .brand::before { content: "▌"; color: var(--cyan); }
+  header .brand { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  header .brand img { width: 24px; height: 24px; }
   header input { flex: 1; max-width: 480px; }
   header .sys { margin-left: auto; color: var(--muted); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
@@ -200,7 +201,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">uniscript</span>
+  <span class="brand"><img id="logo" alt="">uniscript</span>
   <input type="search" id="search" placeholder="search the tasks">
   <span class="sys" id="sys"></span>
   <button id="btn-restore"
@@ -256,6 +257,7 @@
 const token = new URLSearchParams(location.search).get("token");
 const api = (path) => path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
 const $ = (id) => document.getElementById(id);
+$("favicon").href = $("logo").src = api("/icon.svg");
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 let state = null;

@@ -531,6 +531,8 @@ class _Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             page = (Path(__file__).parent / "app.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
+        elif url.path == "/icon.svg":
+            self._send(200, (Path(__file__).parent / "icon.svg").read_bytes(), "image/svg+xml")
         elif url.path == "/api/state":
             self._send_json(self.gui.state())
         elif url.path == "/api/log":
