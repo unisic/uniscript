@@ -150,8 +150,9 @@ timeout and is killed together with its process group.
 - Debian, Ubuntu, Arch, openSUSE: written, not run. The commands come from
   each distribution's documentation.
 - Not confirmed live: the `dnf group upgrade multimedia` syntax under dnf5, the
-  starship init lines, the AppImage install paths (Helium, Unisic) with their
-  Gear Lever hand-off, and a live root run through the browser GUI since the
+  starship init lines, the AppImage install paths (Helium, Unisic, Unisend) with their
+  Gear Lever hand-off, the Tuni release package install on Debian and Arch,
+  and a live root run through the browser GUI since the
   sudo-ticket fix; the GUI itself has run real tasks on Fedora.
 - Restore: `restore.sh` and its listing were exercised end to end on user-owned
   files, including through the GUI; a restore of root-owned files has not been

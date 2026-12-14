@@ -1327,6 +1327,9 @@ def _native_app_packages(system: System) -> dict[str, list[str]]:
         ("apps-baobab", "baobab"),
         ("apps-ptyxis", "ptyxis"),
         ("apps-blackbox", "blackbox-terminal"),
+        ("apps-boxes", "gnome-boxes"),
+        ("apps-easyeffects", "easyeffects"),
+        ("apps-remmina", "remmina"),
     ]
     if system.os_id == "fedora":
         mapping.update((task_id, [name]) for task_id, name in fedora_only)
@@ -1579,6 +1582,13 @@ def _app_tasks(system: System) -> list[Task]:
             "Multimedia",
             [
                 (
+                    "apps-easyeffects",
+                    "Easy Effects",
+                    "com.github.wwmm.easyeffects",
+                    "Equalizer, noise reduction and other effects for PipeWire audio.",
+                    [],
+                ),
+                (
                     "apps-vlc",
                     "VLC",
                     "org.videolan.VLC",
@@ -1659,6 +1669,13 @@ def _app_tasks(system: System) -> list[Task]:
             "Office and documents",
             [
                 (
+                    "apps-anki",
+                    "Anki",
+                    "net.ankiweb.Anki",
+                    "Flashcards with spaced repetition, for learning anything by heart.",
+                    [],
+                ),
+                (
                     "apps-libreoffice",
                     "LibreOffice",
                     "org.libreoffice.LibreOffice",
@@ -1713,6 +1730,20 @@ def _app_tasks(system: System) -> list[Task]:
             "System tools",
             [
                 (
+                    "apps-boxes",
+                    "GNOME Boxes",
+                    "org.gnome.Boxes",
+                    "Virtual machines in a few clicks: try a distribution without installing it.",
+                    [],
+                ),
+                (
+                    "apps-resources",
+                    "Resources",
+                    "net.nokyan.Resources",
+                    "A system monitor: CPU, memory, GPU, disks, network and processes.",
+                    [],
+                ),
+                (
                     "apps-missioncenter",
                     "Mission Center",
                     "io.missioncenter.MissionCenter",
@@ -1752,6 +1783,20 @@ def _app_tasks(system: System) -> list[Task]:
         (
             "Utilities",
             [
+                (
+                    "apps-impression",
+                    "Impression",
+                    "io.gitlab.adhami3310.Impression",
+                    "Writes a downloaded system image to a USB drive.",
+                    [],
+                ),
+                (
+                    "apps-remmina",
+                    "Remmina",
+                    "org.remmina.Remmina",
+                    "Remote desktop client: RDP, VNC and SSH.",
+                    [],
+                ),
                 (
                     "apps-bitwarden",
                     "Bitwarden",
@@ -1871,6 +1916,8 @@ def _app_tasks(system: System) -> list[Task]:
             )
     tasks.append(_helium_task(system))
     tasks.append(_unisic_task(system))
+    tasks.append(_tuni_task(system))
+    tasks.append(_unisend_task(system))
     tasks.extend(_desktop_tool_tasks(system))
     return tasks
 
@@ -1947,6 +1994,127 @@ def _unisic_task(system: System) -> Task:
         ],
         undo_steps=_appimage_remove_steps("unisic", UNISIC_APPIMAGE),
         detect=_appimage_detect("unisic", UNISIC_APPIMAGE),
+    )
+
+
+TUNI_COPR = "debondor/Tuni"
+
+
+def _tuni_release_script(pattern: str, install: str) -> str:
+    """Download the newest Tuni release package and install it, as root."""
+    return f"""set -euo pipefail
+url=$(curl -fsSL https://api.github.com/repos/unisic/tuni/releases/latest \\
+    | grep -o "\\"browser_download_url\\": *\\"[^\\"]*/{pattern}\\"" \\
+    | head -n 1 | cut -d '"' -f 4)
+test -n "$url"
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+curl -fL --retry 3 -o "$dir/${{url##*/}}" "$url"
+{install} "$dir/${{url##*/}}"
+"""
+
+
+def _tuni_task(system: System) -> Task:
+    """Tuni per family: the developers' COPR on Fedora, else the release package."""
+    common = dict(
+        id="apps-tuni",
+        title="Tuni",
+        category=Category.APPS,
+        subcategory="Terminals",
+        risk=Risk.MEDIUM,
+        detect=lambda probe, sys_: probe.has_package("tuni"),
+        # Release packages exist for dnf, apt and pacman on x86_64 only.
+        available=lambda sys_: sys_.architecture == "x86_64"
+        and (sys_.os_id == "fedora" or sys_.family in ("debian", "arch")),
+    )
+    details = [
+        "A native terminal workspace from the Unisic developers: split panes grouped "
+        "into projects and tabs, a file tree, a git panel and a source editor beside "
+        "the shells.",
+    ]
+    if system.family == "rhel":
+        plugins = (
+            ["dnf5-plugins"]
+            if system.package_manager and system.package_manager.name == "dnf5"
+            else ["dnf-plugins-core"]
+        )
+        return Task(
+            **common,
+            summary="A native terminal workspace, from the developers' COPR repository.",
+            details=[
+                *details,
+                f"Repository: COPR {TUNI_COPR}, built for Fedora 44 and newer.",
+                "Updates arrive through dnf together with the rest of the system.",
+            ],
+            steps=[
+                Install(plugins, optional=True),
+                Run(["dnf", "-y", "copr", "enable", TUNI_COPR]),
+                Install(["tuni"]),
+            ],
+            undo_steps=[
+                Remove(["tuni"]),
+                Run(["dnf", "-y", "copr", "disable", TUNI_COPR], allow_fail=True),
+            ],
+        )
+    if system.family == "arch":
+        script = _tuni_release_script(
+            r"tuni-[0-9][^\"]*-x86_64\.pkg\.tar\.zst", "pacman -U --noconfirm"
+        )
+    else:
+        script = _tuni_release_script(r"tuni_[0-9][^\"]*_amd64\.deb", "apt-get install -y")
+    return Task(
+        **common,
+        summary="A native terminal workspace, from the developers' release package.",
+        details=[
+            *details,
+            "Installs the newest package from github.com/unisic/tuni/releases; "
+            "Tuni offers its own updates afterwards.",
+        ],
+        steps=[Install(["curl"], optional=True), Shell(script)],
+        undo_steps=[Remove(["tuni"])],
+    )
+
+
+UNISEND_APPIMAGE = ".local/bin/unisend.AppImage"
+
+_UNISEND_APPIMAGE_SCRIPT = f"""set -euo pipefail
+test "$(uname -m)" = x86_64 || {{ echo "no Unisend build for $(uname -m)" >&2; exit 1; }}
+mkdir -p "$HOME/.local/bin"
+url=$(curl -fsSL https://api.github.com/repos/unisic/unisend/releases/latest \\
+    | grep -o "\\"browser_download_url\\": *\\"[^\\"]*x86_64\\.AppImage\\"" \\
+    | head -n 1 | cut -d '"' -f 4)
+test -n "$url"
+curl -fL --retry 3 -o "$HOME/{UNISEND_APPIMAGE}" "$url"
+chmod +x "$HOME/{UNISEND_APPIMAGE}"
+"""
+
+
+def _unisend_task(system: System) -> Task:
+    return Task(
+        id="apps-unisend",
+        title="Unisend",
+        summary="A Matrix chat client with Beeper's bridges, as the developers' AppImage.",
+        category=Category.APPS,
+        subcategory="Messengers",
+        risk=Risk.MEDIUM,
+        details=[
+            "From the Unisic developers: Matrix, plus WhatsApp, Signal, Messenger and "
+            "more through Beeper's bridges.",
+            "Work in progress: expect rough edges.",
+            f"The newest release lands in ~/{UNISEND_APPIMAGE}.",
+            "Running an AppImage needs FUSE (the fuse2 package on most distributions).",
+            "With Gear Lever installed (System tools), the file is handed over to it "
+            "automatically: menu entry, managed updates.",
+            "x86_64 only.",
+        ],
+        steps=[
+            Install(["curl"], optional=True),
+            Shell(_UNISEND_APPIMAGE_SCRIPT, root=False),
+            _gearlever_integrate(UNISEND_APPIMAGE),
+        ],
+        undo_steps=_appimage_remove_steps("unisend", UNISEND_APPIMAGE),
+        detect=_appimage_detect("unisend", UNISEND_APPIMAGE),
+        available=lambda sys_: sys_.architecture == "x86_64",
     )
 
 
