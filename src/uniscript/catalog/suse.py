@@ -189,7 +189,8 @@ def build(system: System) -> list[Task]:
             id="suse-gaming",
             title="Gaming setup",
             summary="Steam, Lutris, MangoHud, GameMode and Wine.",
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.MEDIUM,
             tags=frozenset({"gaming"}),
             details=[

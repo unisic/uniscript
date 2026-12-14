@@ -771,7 +771,11 @@ $("btn-ess").onclick = () => {
 };
 $("btn-gaming").onclick = () => {
   for (const t of state.tasks) if ((t.default || t.gaming) && t.applied !== true) selected.add(t.id);
+  // The gaming apps live in Applications > Gaming: open it so the picks are in view.
+  activeCategory = "APPS"; $("search").value = "";
   render();
+  [...$("list").querySelectorAll(".sect > h2")].find((h) => h.textContent.trim().startsWith("Gaming"))
+    ?.scrollIntoView({ block: "start" });
 };
 $("btn-none").onclick = () => {
   selected = new Set();

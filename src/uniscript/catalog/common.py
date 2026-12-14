@@ -819,7 +819,8 @@ def _gaming_tasks(system: System) -> list[Task]:
                 "Installs the tool that downloads Proton GE and Wine GE for Steam, Lutris "
                 "and Heroic."
             ),
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=[
@@ -837,7 +838,8 @@ def _gaming_tasks(system: System) -> list[Task]:
                 "A GTK manager for Proton and Wine builds, for Steam, Lutris, Heroic "
                 "and Bottles."
             ),
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=[
@@ -851,7 +853,8 @@ def _gaming_tasks(system: System) -> list[Task]:
             id="gaming-heroic",
             title="Heroic Games Launcher",
             summary="A client for the Epic Games Store, GOG and Amazon Games.",
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=["The Flatpak build, independent of the system libraries."],
@@ -862,7 +865,8 @@ def _gaming_tasks(system: System) -> list[Task]:
             id="gaming-bottles",
             title="Bottles",
             summary="Manages Wine prefixes for programs outside Steam.",
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=["Useful for launchers that neither Heroic nor Lutris handles."],
@@ -2259,6 +2263,11 @@ _ICONS = {
     "gaming-heroic": FLATHUB_ICON.format("com.heroicgameslauncher.hgl"),
     "gaming-bottles": FLATHUB_ICON.format("com.usebottles.bottles"),
     "apps-extension-manager": FLATHUB_ICON.format("com.mattjakeman.ExtensionManager"),
+    # Gaming setup installs Steam first of all; its icon is the one people know.
+    **dict.fromkeys(
+        ["fedora-gaming", "apt-gaming", "arch-gaming", "suse-gaming"],
+        FLATHUB_ICON.format("com.valvesoftware.Steam"),
+    ),
 }
 
 

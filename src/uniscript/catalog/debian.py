@@ -412,7 +412,8 @@ def build(system: System) -> list[Task]:
             id="apt-gaming",
             title="Gaming setup",
             summary="Steam, Lutris, MangoHud, GameMode, Wine and the 32-bit libraries.",
-            category=Category.GAMING,
+            category=Category.APPS,
+            subcategory="Gaming",
             risk=Risk.MEDIUM,
             tags=frozenset({"gaming"}),
             warning=(
