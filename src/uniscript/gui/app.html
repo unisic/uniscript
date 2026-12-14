@@ -216,6 +216,11 @@ let dryRun = true;
 const sourceMap = {};  // task id -> "flatpak" for apps switched off the system package
 let logIndex = 0;
 let polling = null;
+// While a run is in progress the browser asks before the tab closes or reloads;
+// browsers show their own wording, a custom message is ignored.
+window.addEventListener("beforeunload", (event) => {
+  if (polling) event.preventDefault();
+});
 let detectTimer = null;
 
 const RISK = { SAFE: ["", "safe", "ok"], MEDIUM: ["●", "needs care", "med"], HIGH: ["▲", "risky", "high"] };
@@ -623,6 +628,7 @@ async function poll() {
       ? `${status.index}/${status.total}  ${status.current ?? ""}` : "";
   } else if (status.phase === "done") {
     clearInterval(polling);
+    polling = null;
     $("run-state").textContent = "finished";
     $("run-progress").textContent = "";
     $("btn-abort").hidden = true;
