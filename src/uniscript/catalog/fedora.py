@@ -37,6 +37,10 @@ RPMFUSION_NONFREE = (
 )
 
 TERRA_REPO = "terra,https://repos.fyralabs.com/terra$releasever"
+COPR_WARNING = (
+    "COPR lets any Fedora user build packages. Nobody reviews them. Only enable "
+    "repositories whose owner you trust."
+)
 
 
 def _dnf_release(system: System) -> str:
@@ -107,24 +111,27 @@ async def _swap_ffmpeg(ctx: ExecContext) -> None:
         await ctx.run(["dnf", "install", "-y", "--allowerasing", "ffmpeg"], root=True)
 
 
-async def _enable_copr(ctx: ExecContext) -> None:
-    value = ctx.input_value()
-    if not value:
-        ctx.log("no repository or package name was given", "warn")
-        return
-    # Tokens with a slash are owner/project repositories, the rest are the
-    # packages to install once every repository is enabled.
+def _copr_tokens(value: str) -> tuple[list[str], list[str]]:
+    """Splits the entries into owner/project repositories and package names."""
     tokens = value.replace(",", " ").split()
-    repos = [token for token in tokens if "/" in token]
-    packages = [token for token in tokens if "/" not in token]
+    return [t for t in tokens if "/" in t], [t for t in tokens if "/" not in t]
+
+
+async def _enable_copr(ctx: ExecContext) -> None:
+    repos, _ = _copr_tokens(ctx.input_value())
     for repo in repos:
         await ctx.run(["dnf", "-y", "copr", "enable", repo], root=True)
-    if packages:
-        await ctx.run(
-            ["dnf", "install", "-y", *packages],
-            root=True,
-            timeout=min(3600.0, 600.0 + 60.0 * len(packages)),
-        )
+
+
+async def _install_copr(ctx: ExecContext) -> None:
+    repos, packages = _copr_tokens(ctx.input_value())
+    for repo in repos:
+        await ctx.run(["dnf", "-y", "copr", "enable", repo], root=True)
+    await ctx.run(
+        ["dnf", "install", "-y", *packages],
+        root=True,
+        timeout=min(3600.0, 600.0 + 60.0 * len(packages)),
+    )
 
 
 async def _remove_old_kernels(ctx: ExecContext) -> None:
@@ -177,6 +184,12 @@ def build(system: System) -> list[Task]:
     has_nvidia = "nvidia" in system.gpu_vendors
     has_amd = "amd" in system.gpu_vendors
     has_intel = "intel" in system.gpu_vendors
+    copr_plugin = Install(
+        ["dnf5-plugins"]
+        if system.package_manager and system.package_manager.name == "dnf5"
+        else ["dnf-plugins-core"],
+        optional=True,
+    )
 
     tasks: list[Task] = [
         Task(
@@ -370,14 +383,37 @@ def build(system: System) -> list[Task]:
         ),
         Task(
             id="fedora-copr",
-            title="Enable a COPR repository and install from it",
-            summary="Adds the COPR repositories you name and installs the packages you list.",
+            title="Enable COPR repositories",
+            summary="Adds the COPR repositories you name, without installing anything.",
             category=Category.REPOS,
             risk=Risk.MEDIUM,
-            warning=(
-                "COPR lets any Fedora user build packages. Nobody reviews them. Only enable "
-                "repositories whose owner you trust."
+            warning=COPR_WARNING,
+            details=[
+                "Each entry is a repository in the owner/project form, for example atim/starship.",
+                "The browser GUI can search COPR.",
+                "List the enabled ones: dnf copr list. Disable: dnf copr disable owner/project.",
+            ],
+            prompt=InputPrompt(
+                label="COPR repositories (owner/project)",
+                placeholder="for example atim/starship",
+                validator=lambda value: (
+                    "Each entry has to look like owner/project."
+                    if _copr_tokens(value)[1]
+                    else None
+                ),
             ),
+            steps=[
+                copr_plugin,
+                Custom("enables the COPR repositories you named", _enable_copr),
+            ],
+        ),
+        Task(
+            id="fedora-copr-install",
+            title="Install from COPR",
+            summary="Enables the COPR repository you name and installs its packages.",
+            category=Category.REPOS,
+            risk=Risk.MEDIUM,
+            warning=COPR_WARNING,
             details=[
                 "Entries with a slash are repositories (owner/project), the rest are "
                 "package names installed after the repositories are enabled.",
@@ -385,22 +421,19 @@ def build(system: System) -> list[Task]:
                 "the starship package in one go.",
                 "Package names alone install from the COPR repositories already enabled.",
                 "The browser GUI can search COPR and list a project's packages.",
-                "List the enabled ones: dnf copr list. Disable: dnf copr disable owner/project.",
             ],
             prompt=InputPrompt(
-                label="COPR repositories (owner/project) and packages to install",
+                label="COPR repository (owner/project) and packages to install",
                 placeholder="for example atim/starship starship",
+                validator=lambda value: (
+                    None if _copr_tokens(value)[1] else "Name at least one package to install."
+                ),
             ),
             steps=[
-                Install(
-                    ["dnf5-plugins"]
-                    if system.package_manager and system.package_manager.name == "dnf5"
-                    else ["dnf-plugins-core"],
-                    optional=True,
-                ),
+                copr_plugin,
                 Custom(
                     "enables the COPR repositories you named and installs the packages",
-                    _enable_copr,
+                    _install_copr,
                 ),
             ],
         ),
