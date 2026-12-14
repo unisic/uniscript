@@ -99,7 +99,7 @@ def build(system: System) -> list[Task]:
             id="suse-packman",
             title="Packman repository and the full codecs",
             summary="Adds Packman and switches the multimedia packages over to its builds.",
-            category=Category.MULTIMEDIA,
+            category=Category.DRIVERS,
             risk=Risk.MEDIUM,
             default=True,
             warning=(
@@ -147,6 +147,7 @@ def build(system: System) -> list[Task]:
             title="Archive support",
             summary="7-Zip and RAR.",
             category=Category.APPS,
+            subcategory="Utilities",
             risk=Risk.SAFE,
             steps=[Install(["p7zip-full", "unrar"], optional=True)],
             detect=lambda probe, sys_: probe.has_any_package("p7zip-full", "7zip"),

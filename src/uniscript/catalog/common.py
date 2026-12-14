@@ -158,28 +158,6 @@ def _flatpak_tasks(system: System) -> list[Task]:
                 ),
             ],
         ),
-        Task(
-            id="flatpak-tools",
-            title="Tools for managing Flatpaks",
-            summary="Flatseal (permissions), Warehouse (cleanup), Gear Lever (AppImage).",
-            category=Category.PACKAGING,
-            details=[
-                "com.github.tchx84.Flatseal edits the sandbox permissions of an application.",
-                "io.github.flattool.Warehouse removes data left behind by applications.",
-                "it.mijorus.gearlever integrates AppImage files into the system menu.",
-            ],
-            risk=Risk.SAFE,
-            steps=[
-                _flatpak_install(
-                    [
-                        "com.github.tchx84.Flatseal",
-                        "io.github.flattool.Warehouse",
-                        "it.mijorus.gearlever",
-                    ]
-                ),
-            ],
-            detect=lambda probe, sys_: probe.has_flatpak_app("com.github.tchx84.Flatseal"),
-        ),
     ]
     return tasks
 
@@ -772,7 +750,7 @@ def _gaming_tasks(system: System) -> list[Task]:
             id="gaming-kernel-limits",
             title="Kernel limits for gaming",
             summary="vm.max_map_count and the open file limit that Proton and esync need.",
-            category=Category.GAMING,
+            category=Category.TWEAKS,
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=[
@@ -794,7 +772,7 @@ def _gaming_tasks(system: System) -> list[Task]:
             id="gaming-mangohud-config",
             title="MangoHud overlay configuration",
             summary="Sets up a readable overlay with FPS, temperatures and load.",
-            category=Category.GAMING,
+            category=Category.TWEAKS,
             risk=Risk.SAFE,
             tags=frozenset({"gaming"}),
             details=[
@@ -1818,6 +1796,13 @@ def _app_tasks(system: System) -> list[Task]:
                     [],
                 ),
                 (
+                    "apps-flatseal",
+                    "Flatseal",
+                    "com.github.tchx84.Flatseal",
+                    "Edits what each Flatpak application may access: files, devices, network.",
+                    [],
+                ),
+                (
                     "apps-warehouse",
                     "Warehouse",
                     "io.github.flattool.Warehouse",
@@ -2629,7 +2614,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
             title="GNOME Tweaks",
             summary="The settings GNOME hides: fonts, window buttons, startup applications.",
             category=Category.APPS,
-            subcategory="Desktop tools",
+            subcategory="System tools",
             risk=Risk.SAFE,
             steps=[Install(["gnome-tweaks"])],
             undo_steps=[Remove(["gnome-tweaks"])],
@@ -2641,7 +2626,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
             title="Extension Manager",
             summary="Browses and installs GNOME Shell extensions without a web browser.",
             category=Category.APPS,
-            subcategory="Desktop tools",
+            subcategory="System tools",
             risk=Risk.SAFE,
             details=["Source: Flathub.", "Application id: com.mattjakeman.ExtensionManager"],
             steps=[_flatpak_install(["com.mattjakeman.ExtensionManager"])],
@@ -2654,7 +2639,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
             title="dconf Editor",
             summary="Raw access to every GNOME and GTK setting, including the undocumented ones.",
             category=Category.APPS,
-            subcategory="Desktop tools",
+            subcategory="System tools",
             risk=Risk.SAFE,
             details=["Changing keys blindly can misconfigure applications; it warns on write."],
             steps=[Install(["dconf-editor"])],
@@ -2667,7 +2652,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
             title="LXAppearance",
             summary="GTK theme, icon and font switcher for desktops without one.",
             category=Category.APPS,
-            subcategory="Desktop tools",
+            subcategory="System tools",
             risk=Risk.SAFE,
             details=["The standard way to theme GTK applications under Xfce, LXDE or a bare WM."],
             steps=[Install(["lxappearance"])],
@@ -2690,7 +2675,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
                 title="Kvantum",
                 summary="A theme engine for Qt applications, with its own theme manager.",
                 category=Category.APPS,
-                subcategory="Desktop tools",
+                subcategory="System tools",
                 risk=Risk.SAFE,
                 details=[
                     "Themes KDE, LXQt and other Qt applications beyond what System "
@@ -2713,7 +2698,7 @@ def _desktop_tool_tasks(system: System) -> list[Task]:
                 title="Nitrogen",
                 summary="A wallpaper setter for window managers without a desktop.",
                 category=Category.APPS,
-                subcategory="Desktop tools",
+                subcategory="System tools",
                 risk=Risk.SAFE,
                 details=["X11 only; on Wayland the compositor sets the wallpaper."],
                 steps=[Install(["nitrogen"])],

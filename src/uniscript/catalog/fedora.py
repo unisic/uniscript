@@ -281,7 +281,7 @@ def build(system: System) -> list[Task]:
                 "Enables the Cisco repository and installs openh264 for Firefox and "
                 "Chromium based browsers."
             ),
-            category=Category.MULTIMEDIA,
+            category=Category.DRIVERS,
             risk=Risk.SAFE,
             default=True,
             details=[
@@ -303,7 +303,7 @@ def build(system: System) -> list[Task]:
             id="fedora-multimedia",
             title="Full ffmpeg and multimedia codecs",
             summary="Replaces the stripped down ffmpeg-free with the full ffmpeg from RPM Fusion.",
-            category=Category.MULTIMEDIA,
+            category=Category.DRIVERS,
             risk=Risk.MEDIUM,
             default=True,
             warning="Needs RPM Fusion enabled. Run the repository task first.",
@@ -443,6 +443,7 @@ def build(system: System) -> list[Task]:
             title="Archive and AppImage support",
             summary="7zip, unrar and the FUSE libraries AppImage files need.",
             category=Category.APPS,
+            subcategory="Utilities",
             risk=Risk.SAFE,
             details=[
                 "On Fedora 42 and newer the p7zip package is gone, 7zip took over its role.",

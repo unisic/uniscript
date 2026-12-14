@@ -360,7 +360,7 @@ def build(system: System) -> list[Task]:
             id="arch-codecs",
             title="Multimedia codecs",
             summary="The full set of GStreamer plugins plus ffmpeg.",
-            category=Category.MULTIMEDIA,
+            category=Category.DRIVERS,
             risk=Risk.SAFE,
             default=True,
             details=[

@@ -259,7 +259,7 @@ def build(system: System) -> list[Task]:
                 id="ubuntu-codecs",
                 title="Microsoft codecs and fonts",
                 summary="ubuntu-restricted-extras with the font licence accepted automatically.",
-                category=Category.MULTIMEDIA,
+                category=Category.DRIVERS,
                 risk=Risk.MEDIUM,
                 default=True,
                 details=[
@@ -484,6 +484,7 @@ def build(system: System) -> list[Task]:
             title="Archive and AppImage support",
             summary="7-Zip, RAR and the FUSE library AppImage files need.",
             category=Category.APPS,
+            subcategory="Utilities",
             risk=Risk.SAFE,
             steps=[
                 Install(

@@ -27,10 +27,8 @@ class Risk(Enum):
 class Category(Enum):
     SYSTEM = ("System basics", 10)
     REPOS = ("Repositories", 20)
-    DRIVERS = ("Drivers and graphics", 30)
-    MULTIMEDIA = ("Multimedia and codecs", 40)
+    DRIVERS = ("Drivers and codecs", 30)
     PACKAGING = ("Flatpak and Snap", 50)
-    GAMING = ("Gaming", 60)
     TWEAKS = ("Tweaks", 70)
     SHELL = ("Shell and prompt", 75)
     APPS = ("Applications", 80)

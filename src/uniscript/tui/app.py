@@ -110,10 +110,8 @@ LIGHT_THEME = Theme(
 _SIDEBAR_LABELS = {
     Category.SYSTEM: "System",
     Category.REPOS: "Repositories",
-    Category.DRIVERS: "Drivers",
-    Category.MULTIMEDIA: "Multimedia",
+    Category.DRIVERS: "Drivers/codecs",
     Category.PACKAGING: "Flatpak/Snap",
-    Category.GAMING: "Gaming",
     Category.TWEAKS: "Tweaks",
     Category.SHELL: "Shell",
     Category.APPS: "Applications",
