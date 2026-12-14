@@ -1334,6 +1334,7 @@ def _native_app_packages(system: System) -> dict[str, list[str]]:
         ("apps-boxes", "gnome-boxes"),
         ("apps-easyeffects", "easyeffects"),
         ("apps-remmina", "remmina"),
+        ("apps-konsole", "konsole"),
         ("apps-gapless", "g4music"),
         ("apps-strawberry", "strawberry"),
         ("apps-elisa", "elisa-player"),
@@ -1911,6 +1912,13 @@ def _app_tasks(system: System) -> list[Task]:
             "Terminals",
             [
                 (
+                    "apps-konsole",
+                    "Konsole",
+                    "org.kde.konsole",
+                    "KDE's terminal: tabs, split views, profiles.",
+                    [],
+                ),
+                (
                     "apps-ptyxis",
                     "Ptyxis",
                     "app.devsuite.Ptyxis",
@@ -1988,6 +1996,7 @@ def _app_tasks(system: System) -> list[Task]:
     tasks.append(_sonora_task(system))
     tasks.append(_rscode_task(system))
     tasks.extend(_desktop_tool_tasks(system))
+    tasks.extend(_terminal_tasks(system))
     return tasks
 
 
@@ -2242,6 +2251,98 @@ def _rscode_task(system: System) -> Task:
         undo_steps=_appimage_remove_steps("rscode", RSCODE_APPIMAGE),
         detect=_appimage_detect("rscode", RSCODE_APPIMAGE),
         available=lambda sys_: sys_.architecture in ("x86_64", "aarch64"),
+    )
+
+
+def _terminal_tasks(system: System) -> list[Task]:
+    """Terminals that only ship as system packages: none of them is on Flathub."""
+    # Package names checked on repology.org; the same name in every family listed.
+    native = [
+        ("apps-alacritty", "Alacritty", "A fast GPU terminal configured in one TOML file.",
+         "alacritty", ("rhel", "debian", "arch", "suse"),
+         _RAW + "alacritty/alacritty/master/extra/logo/alacritty-term.svg"),
+        ("apps-kitty", "kitty", "A GPU terminal with tabs, splits, images and its own extensions.",
+         "kitty", ("rhel", "debian", "arch", "suse"),
+         _RAW + "kovidgoyal/kitty/master/logo/kitty-128.png"),
+        ("apps-foot", "foot", "A light, fast Wayland-only terminal.",
+         "foot", ("rhel", "debian", "arch", "suse"),
+         "https://codeberg.org/dnkl/foot/raw/branch/master/icons/hicolor/scalable/apps/foot.svg"),
+        ("apps-gnome-console", "GNOME Console", "GNOME's simple terminal, the default on new GNOME.",
+         "gnome-console", ("rhel", "debian", "arch", "suse"), None),
+        ("apps-tilix", "Tilix", "A tiling terminal: split one window into many.",
+         "tilix", ("rhel", "debian", "suse"),
+         _RAW + "gnunn1/tilix/master/data/icons/hicolor/scalable/apps/com.gexperts.Tilix.svg"),
+        ("apps-terminator", "Terminator", "Many terminals in a grid in one window.",
+         "terminator", ("rhel", "debian", "arch", "suse"),
+         _RAW + "gnome-terminator/terminator/master/data/icons/hicolor/scalable/apps/terminator.svg"),
+    ]
+    tasks = [
+        Task(
+            id=task_id,
+            title=title,
+            summary=summary,
+            category=Category.APPS,
+            subcategory="Terminals",
+            details=[f"Source: the system repositories ({package}); not on Flathub."],
+            steps=[Install([package])],
+            undo_steps=[Remove([package])],
+            detect=(lambda name: lambda probe, sys_: probe.has_package(name))(package),
+            available=(lambda fams: lambda sys_: sys_.family in fams)(families),
+            icon=icon,
+        )
+        for task_id, title, summary, package, families, icon in native
+    ]
+    tasks.append(_ghostty_task(system))
+    return tasks
+
+
+GHOSTTY_COPR = "scottames/ghostty"
+
+
+def _ghostty_task(system: System) -> Task:
+    """Ghostty: a COPR on Fedora, the distribution package on Arch and Tumbleweed."""
+    common = dict(
+        id="apps-ghostty",
+        title="Ghostty",
+        summary="A fast, native terminal with GPU rendering and sensible defaults.",
+        category=Category.APPS,
+        subcategory="Terminals",
+        detect=lambda probe, sys_: probe.has_package("ghostty"),
+        # Debian, Ubuntu and Leap have no package; the developers point to
+        # community builds there, which this catalog does not ship.
+        available=lambda sys_: sys_.os_id in ("fedora", "opensuse-tumbleweed")
+        or sys_.family == "arch",
+        icon=_RAW + "ghostty-org/ghostty/main/images/icons/icon_128.png",
+    )
+    if system.family == "rhel":
+        plugins = (
+            ["dnf5-plugins"]
+            if system.package_manager and system.package_manager.name == "dnf5"
+            else ["dnf-plugins-core"]
+        )
+        return Task(
+            **common,
+            risk=Risk.MEDIUM,
+            details=[
+                f"Fedora has no package yet; this enables COPR {GHOSTTY_COPR}, the "
+                "community build the Ghostty documentation points Fedora users to.",
+                "Updates arrive through dnf together with the rest of the system.",
+            ],
+            steps=[
+                Install(plugins, optional=True),
+                Run(["dnf", "-y", "copr", "enable", GHOSTTY_COPR]),
+                Install(["ghostty"]),
+            ],
+            undo_steps=[
+                Remove(["ghostty"]),
+                Run(["dnf", "-y", "copr", "disable", GHOSTTY_COPR], allow_fail=True),
+            ],
+        )
+    return Task(
+        **common,
+        details=["Source: the system repositories (ghostty)."],
+        steps=[Install(["ghostty"])],
+        undo_steps=[Remove(["ghostty"])],
     )
 
 
