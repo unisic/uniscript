@@ -429,7 +429,7 @@ function openPlan() {
       (t.prompt ? `<label for="in-${t.id}">${esc(t.prompt.label)}</label>
         <input type="text" id="in-${t.id}" value="${esc(t.prompt.default)}"
           placeholder="${esc(t.prompt.placeholder)}">` : "") +
-      (t.id === coprSearchHost(tasks) ? `<div class="coprbox">
+      (t.id === "fedora-copr-install" ? `<div class="coprbox">
         <label for="copr-q">Search COPR</label>
         <div class="qbar">
           <input type="search" id="copr-q" placeholder="project or package name">
@@ -476,18 +476,10 @@ function openPlan() {
   };
 }
 
-// One search box per plan, under the first COPR task in it. A picked project
-// goes to the install task when it is planned (it enables the repository too),
-// otherwise to the enable task; packages only ever go to the install task.
-function coprSearchHost(tasks) {
-  return tasks.find((t) => t.id === "fedora-copr" || t.id === "fedora-copr-install")?.id;
-}
-
 function wireCoprSearch() {
   const go = $("copr-go");
   if (!go) return;
-  const install = $("in-fedora-copr-install");
-  const input = install || $("in-fedora-copr");
+  const input = $("in-fedora-copr-install");
   const results = $("copr-results");
   const muted = (text) => { results.innerHTML = `<span style="color:var(--muted)">${esc(text)}</span>`; };
   const tokens = () => input.value.split(/[\s,]+/).filter(Boolean);
@@ -497,7 +489,6 @@ function wireCoprSearch() {
     const response = await fetch(api(`/api/copr/packages?owner=${encodeURIComponent(owner)}&project=${encodeURIComponent(project)}`));
     const data = await response.json();
     if (data.error) { results.innerHTML = `<span class="fail">${esc(data.error)}</span>`; return; }
-    if (!install) { muted("select Install from COPR to install its packages"); return; }
     if (!data.items.length) { muted("this project lists no packages; add names by hand"); return; }
     results.innerHTML = `<span style="color:var(--muted)">click a package to add or remove it:</span><br>` +
       data.items.map((n) => `<button type="button" class="chip" data-pkg="${esc(n)}">${esc(n)}</button>`).join("");

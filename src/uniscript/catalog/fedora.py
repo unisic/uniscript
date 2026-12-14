@@ -117,12 +117,6 @@ def _copr_tokens(value: str) -> tuple[list[str], list[str]]:
     return [t for t in tokens if "/" in t], [t for t in tokens if "/" not in t]
 
 
-async def _enable_copr(ctx: ExecContext) -> None:
-    repos, _ = _copr_tokens(ctx.input_value())
-    for repo in repos:
-        await ctx.run(["dnf", "-y", "copr", "enable", repo], root=True)
-
-
 async def _install_copr(ctx: ExecContext) -> None:
     repos, packages = _copr_tokens(ctx.input_value())
     for repo in repos:
@@ -184,12 +178,12 @@ def build(system: System) -> list[Task]:
     has_nvidia = "nvidia" in system.gpu_vendors
     has_amd = "amd" in system.gpu_vendors
     has_intel = "intel" in system.gpu_vendors
-    copr_plugin = Install(
-        ["dnf5-plugins"]
+    copr_plugin_name = (
+        "dnf5-plugins"
         if system.package_manager and system.package_manager.name == "dnf5"
-        else ["dnf-plugins-core"],
-        optional=True,
+        else "dnf-plugins-core"
     )
+    copr_plugin = Install([copr_plugin_name], optional=True)
 
     tasks: list[Task] = [
         Task(
@@ -383,29 +377,15 @@ def build(system: System) -> list[Task]:
         ),
         Task(
             id="fedora-copr",
-            title="Enable COPR repositories",
-            summary="Adds the COPR repositories you name, without installing anything.",
+            title="Enable COPR",
+            summary="Installs the dnf copr command, nothing else.",
             category=Category.REPOS,
-            risk=Risk.MEDIUM,
-            warning=COPR_WARNING,
             details=[
-                "Each entry is a repository in the owner/project form, for example atim/starship.",
-                "The browser GUI can search COPR.",
-                "List the enabled ones: dnf copr list. Disable: dnf copr disable owner/project.",
+                "Adds the dnf plugin that provides dnf copr enable owner/project.",
+                "No repository is enabled here; Install from COPR does that.",
             ],
-            prompt=InputPrompt(
-                label="COPR repositories (owner/project)",
-                placeholder="for example atim/starship",
-                validator=lambda value: (
-                    "Each entry has to look like owner/project."
-                    if _copr_tokens(value)[1]
-                    else None
-                ),
-            ),
-            steps=[
-                copr_plugin,
-                Custom("enables the COPR repositories you named", _enable_copr),
-            ],
+            detect=lambda probe, sys_: probe.has_package(copr_plugin_name),
+            steps=[Install([copr_plugin_name])],
         ),
         Task(
             id="fedora-copr-install",
