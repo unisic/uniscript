@@ -213,7 +213,7 @@ let removeSet = new Set();  // installed apps marked to be uninstalled
 let activeCategory = null;
 let currentTask = null;
 let dryRun = true;
-const sourceMap = {};  // task id -> "native" for apps switched off Flatpak
+const sourceMap = {};  // task id -> "flatpak" for apps switched off the system package
 let logIndex = 0;
 let polling = null;
 let detectTimer = null;
@@ -311,7 +311,7 @@ function renderDetail(t) {
   if (t.reboot) badges.push(`<span class="badge med">needs a reboot</span>`);
   if (t.default) badges.push(`<span class="badge">essentials</span>`);
   if (t.gaming) badges.push(`<span class="badge">gaming</span>`);
-  const native = sourceMap[t.id] === "native";
+  const flatpak = sourceMap[t.id] === "flatpak";
   const removing = removeSet.has(t.id);
   if (removing) badges.push(`<span class="badge high">✗ marked to uninstall</span>`);
   const preview = removing ? t.undo_preview : t.preview;
@@ -321,8 +321,8 @@ function renderDetail(t) {
     <p>${esc(t.summary)}</p>
     ${t.dual && !removing ? `<div class="sourcepick">
       <span style="color:var(--muted)">Install as</span>
-      <button type="button" id="src-flatpak" class="${native ? "" : "picked"}">Flatpak</button>
-      <button type="button" id="src-native" class="${native ? "picked" : ""}">System package</button>
+      <button type="button" id="src-flatpak" class="${flatpak ? "picked" : ""}">Flatpak</button>
+      <button type="button" id="src-native" class="${flatpak ? "" : "picked"}">System package</button>
     </div>` : ""}
     ${t.removable && t.applied === true ? `<div class="uninst">
       <button type="button" id="btn-uninst" class="${removing ? "armed" : ""}"
@@ -334,8 +334,8 @@ function renderDetail(t) {
     ${preview.length ? `<h3 style="font-size:13px">${previewTitle}</h3>
       <pre>${preview.map((c) => `<span>›</span> ${esc(c)}`).join("\n")}</pre>` : ""}`;
   if (t.dual && !removing) {
-    $("src-flatpak").onclick = () => { delete sourceMap[t.id]; renderDetail(t); };
-    $("src-native").onclick = () => { sourceMap[t.id] = "native"; renderDetail(t); };
+    $("src-flatpak").onclick = () => { sourceMap[t.id] = "flatpak"; renderDetail(t); };
+    $("src-native").onclick = () => { delete sourceMap[t.id]; renderDetail(t); };
   }
   const uninst = $("btn-uninst");
   if (uninst) uninst.onclick = () => {

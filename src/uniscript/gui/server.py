@@ -475,10 +475,10 @@ class GuiServer:
                 if error:
                     return f"{task.title}: {error}"
                 inputs[task.id] = value
-            if sources.get(task.id) == "native" and any(
+            if sources.get(task.id) == "flatpak" and any(
                 isinstance(step, SourceInstall) for step in task.steps
             ):
-                inputs[task.id] = "native"
+                inputs[task.id] = "flatpak"
             jobs.append((task, False))
         # Uninstalls run after the installs, the same order the TUI uses.
         for task in self.tasks:

@@ -61,7 +61,7 @@ switches between the dark and the day variant.
 | arrows | move; right/enter opens a group, left backs out to the categories |
 | space, `a`, `n` | select a task, the whole group, nothing |
 | `/` | search everywhere, `esc` clears it |
-| `f` | switch an application between Flatpak and the system package |
+| `f` | switch an application between the system package and Flatpak |
 | `u` | mark an installed application to be uninstalled |
 | `b` | restore configuration files from a backup session |
 | `e`, `g` | the essentials or the gaming preset |
@@ -106,9 +106,9 @@ machine that is 104 on Fedora, 101 on Ubuntu, 100 on Arch and 95 on openSUSE;
 `--list` prints the exact set for yours. Shared across families: Flatpak and
 Flathub, applications one per task in groups (including Helium from the
 developers' own repo or AppImage; where an app also lives in the system
-repositories, each install can be switched between Flatpak and the native
-package, and a package that needs an extra repository says so: the native
-HandBrake on Fedora requires RPM Fusion and the requirement is checked
+repositories, it installs as the native package by default and can be
+switched to Flatpak, and a package that needs an extra repository says so: the
+native HandBrake, Discord and Telegram on Fedora require RPM Fusion and the requirement is checked
 before installing), the gaming stack, kernel and IO tuning,
 zram, encrypted DNS, firewall, package and Flatpak maintenance, shells. Per
 family: RPM Fusion, Terra, the NVIDIA driver and COPR with search and installs

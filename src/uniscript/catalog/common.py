@@ -1135,7 +1135,12 @@ def _shell_tasks(system: System) -> list[Task]:
                 "bash is present on every distribution here, nothing is installed.",
                 *switch_details,
             ],
-            steps=[Custom("sets bash as the login shell", _switch_shell("bash"))],
+            steps=[
+                Custom(
+                    "sets bash as the login shell and points $SHELL at it",
+                    _switch_shell("bash"),
+                )
+            ],
             detect=lambda probe, sys_: Path(probe.login_shell).name == "bash",
         ),
         Task(
@@ -1179,11 +1184,11 @@ class NativeRequirement:
 
 @dataclass
 class SourceInstall(Step):
-    """Install from Flathub by default, or from the system repositories.
+    """Install from the system repositories by default, or from Flathub.
 
-    The per-task choice arrives through ctx.inputs ("native" switches to the
-    system package): the f key in the TUI, the source toggle in the GUI, or
-    --input <task-id>=native without an interface.
+    The per-task choice arrives through ctx.inputs ("flatpak" switches to
+    Flathub): the f key in the TUI, the source toggle in the GUI, or
+    --input <task-id>=flatpak without an interface.
     """
 
     flatpak_id: str
@@ -1196,10 +1201,8 @@ class SourceInstall(Step):
 
     def preview(self, system: System) -> list[str]:
         native = " ".join(self._native.preview(system))
-        lines = [
-            *self._flatpak.preview(system),
-            f"or as a system package: {native}",
-        ]
+        flatpak = " ".join(self._flatpak.preview(system))
+        lines = [native, f"or as a Flatpak: {flatpak}"]
         if self.requires is not None:
             lines.append(
                 f"   the system package needs {self.requires.title}; "
@@ -1208,7 +1211,7 @@ class SourceInstall(Step):
         return lines
 
     async def run(self, ctx: ExecContext) -> None:
-        if ctx.inputs.get(ctx.current_task_id) != "native":
+        if ctx.inputs.get(ctx.current_task_id) == "flatpak":
             await self._flatpak.run(ctx)
             return
         if self.requires is not None and not await ctx.capture(self.requires.check):
@@ -1270,8 +1273,8 @@ def _native_app_packages(system: System) -> dict[str, list[str]]:
     Same-name entries are verified across Fedora, Debian, Ubuntu, Arch and
     openSUSE (Repology); the rest differ per family or are missing from some
     (the Ubuntu Thunderbird deb is a snap shim, so the debian family is left
-    out there; HandBrake on Fedora lives in RPM Fusion, which becomes an
-    explicit requirement rather than an exclusion).
+    out there; HandBrake and Discord on Fedora live in RPM Fusion, which
+    becomes an explicit requirement rather than an exclusion).
     """
     same = [
         ("apps-vlc", "vlc"),
@@ -1309,6 +1312,24 @@ def _native_app_packages(system: System) -> dict[str, list[str]]:
         debian=["handbrake"],
         arch=["handbrake"],
     )
+    # Fedora only: checked with dnf repoquery; RHEL clones and the other
+    # families are not verified yet.
+    fedora_only = [
+        ("apps-discord", "discord"),
+        ("apps-telegram", "telegram-desktop"),
+        ("apps-chromium", "chromium"),
+        ("apps-firefox", "firefox"),
+        ("apps-godot", "godot"),
+        ("apps-shotcut", "shotcut"),
+        ("apps-foliate", "foliate"),
+        ("apps-xournalpp", "xournalpp"),
+        ("apps-bleachbit", "bleachbit"),
+        ("apps-baobab", "baobab"),
+        ("apps-ptyxis", "ptyxis"),
+        ("apps-blackbox", "blackbox-terminal"),
+    ]
+    if system.os_id == "fedora":
+        mapping.update((task_id, [name]) for task_id, name in fedora_only)
     return {task_id: names for task_id, names in mapping.items() if names}
 
 
@@ -1318,6 +1339,16 @@ def _native_requirements(system: System) -> dict[str, NativeRequirement]:
         return {}
     return {
         "apps-handbrake": NativeRequirement(
+            title="RPM Fusion free",
+            task_title="RPM Fusion repositories (free and nonfree)",
+            check=["rpm", "-q", "rpmfusion-free-release"],
+        ),
+        "apps-discord": NativeRequirement(
+            title="RPM Fusion nonfree",
+            task_title="RPM Fusion repositories (free and nonfree)",
+            check=["rpm", "-q", "rpmfusion-nonfree-release"],
+        ),
+        "apps-telegram": NativeRequirement(
             title="RPM Fusion free",
             task_title="RPM Fusion repositories (free and nonfree)",
             check=["rpm", "-q", "rpmfusion-free-release"],
@@ -1804,8 +1835,8 @@ def _app_tasks(system: System) -> list[Task]:
                 steps: list[Step] = [SourceInstall(app_id, native, requires=requires)]
                 undo: list[Step] = [SourceRemove(app_id, native)]
                 extra = [
-                    "Source: Flathub, or the system repositories "
-                    f"({' '.join(native)}) when you switch the source.",
+                    f"Source: the system repositories ({' '.join(native)}), or "
+                    "Flathub when you switch the source.",
                     f"Application id: {app_id}",
                 ]
                 if requires is not None:

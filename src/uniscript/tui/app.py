@@ -282,8 +282,8 @@ class UniscriptApp(App[None]):
         self._query = ""
         self._active_category: Category | None = self.categories[0] if self.categories else None
         self._subcategory: str | None = None
-        # Tasks whose install the user switched from Flatpak to the system package.
-        self._native_ids: set[str] = set()
+        # Tasks whose install the user switched from the system package to Flatpak.
+        self._flatpak_ids: set[str] = set()
         # Installed applications the user marked for uninstalling.
         self._remove_ids: set[str] = set()
         self._syncing = False
@@ -478,8 +478,8 @@ class UniscriptApp(App[None]):
             title = f"[$text-muted]{title}[/]"
         if task.id in self._remove_ids:
             title += "  [$text-error]· uninstall[/]"
-        elif task.id in self._native_ids:
-            title += "  [$text-muted]· system package[/]"
+        elif task.id in self._flatpak_ids:
+            title += "  [$text-muted]· Flatpak[/]"
         return f"{marker} {title}"
 
     def _search_entries(self) -> list[Selection[str]]:
@@ -637,7 +637,7 @@ class UniscriptApp(App[None]):
         if "gaming" in task.tags:
             badges.append("[$text-muted]gaming[/]")
         if self._dual_source(task):
-            source = "system package" if task.id in self._native_ids else "Flatpak"
+            source = "Flatpak" if task.id in self._flatpak_ids else "system package"
             badges.append(f"[$text-accent]source: {source}, f switches[/]")
         if task.id in self._remove_ids:
             badges.append("[b $text-error]✗ marked to uninstall, u clears[/]")
@@ -1020,10 +1020,10 @@ class UniscriptApp(App[None]):
         task = self._task_by_id(value) if value else None
         if task is None or not self._dual_source(task):
             return
-        if task.id in self._native_ids:
-            self._native_ids.discard(task.id)
+        if task.id in self._flatpak_ids:
+            self._flatpak_ids.discard(task.id)
         else:
-            self._native_ids.add(task.id)
+            self._flatpak_ids.add(task.id)
         self._refresh_task_list()
 
     def action_toggle_console(self) -> None:
@@ -1144,8 +1144,8 @@ class UniscriptApp(App[None]):
         # The source switches ride in the same inputs channel the prompts use;
         # dual-source tasks never have a prompt, so the keys cannot collide.
         for task in planned:
-            if task.id in self._native_ids:
-                inputs[task.id] = "native"
+            if task.id in self._flatpak_ids:
+                inputs[task.id] = "flatpak"
 
         confirmed = await self.push_screen_wait(
             PlanScreen(planned, self.system, self.dry_run, removals=removals)
