@@ -427,6 +427,7 @@ class GuiServer:
                     "summary": task.summary,
                     "category": task.category.name,
                     "subcategory": task.subcategory,
+                    "icon": task.icon,
                     "risk": task.risk.name,
                     "risk_label": task.risk.label,
                     "applied": self.applied.get(task.id),

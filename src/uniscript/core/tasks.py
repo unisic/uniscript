@@ -312,6 +312,8 @@ class Task:
     warning: str | None = None
     prompt: InputPrompt | None = None
     undo_steps: list[Step] = field(default_factory=list)
+    # Image URL the browser GUI shows next to the title; the TUI ignores it.
+    icon: str | None = None
 
     @property
     def removable(self) -> bool:

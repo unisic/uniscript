@@ -1974,6 +1974,7 @@ def _app_tasks(system: System) -> list[Task]:
                     steps=steps,
                     undo_steps=undo,
                     detect=detect,
+                    icon=FLATHUB_ICON.format(app_id),
                 )
             )
     tasks.append(_helium_task(system))
@@ -1981,6 +1982,7 @@ def _app_tasks(system: System) -> list[Task]:
     tasks.append(_tuni_task(system))
     tasks.append(_unisend_task(system))
     tasks.append(_sonora_task(system))
+    tasks.append(_rscode_task(system))
     tasks.extend(_desktop_tool_tasks(system))
     return tasks
 
@@ -2142,11 +2144,12 @@ def _github_appimage_script(repo: str, relative_path: str, pattern: str) -> str:
     """Download the newest AppImage of a GitHub release into the home directory.
 
     pattern is a grep regex for the asset name; $arch in it expands to
-    x86_64 or aarch64, and any other machine stops the script.
+    x86_64 or aarch64 and $short to x64 or arm64, any other machine stops
+    the script.
     """
     return f"""set -euo pipefail
 arch=$(uname -m)
-case "$arch" in x86_64|aarch64) ;; *) echo "no build for $arch" >&2; exit 1 ;; esac
+case "$arch" in x86_64) short=x64 ;; aarch64) short=arm64 ;; *) echo "no build for $arch" >&2; exit 1 ;; esac
 mkdir -p "$HOME/.local/bin"
 url=$(curl -fsSL https://api.github.com/repos/{repo}/releases/latest \\
     | grep -o "\\"browser_download_url\\": *\\"[^\\"]*/{pattern}\\"" \\
@@ -2192,6 +2195,74 @@ def _unisend_task(system: System) -> Task:
         detect=_appimage_detect("unisend", UNISEND_APPIMAGE),
         available=lambda sys_: sys_.architecture == "x86_64",
     )
+
+
+RSCODE_APPIMAGE = ".local/bin/rscode.AppImage"
+
+
+def _rscode_task(system: System) -> Task:
+    deps = by_family(
+        system,
+        rhel=["webkit2gtk4.1", "gtk3", "openssl-libs"],
+        debian=["libwebkit2gtk-4.1-0", "libgtk-3-0t64", "libssl3t64"],
+        arch=["webkit2gtk-4.1", "gtk3", "openssl"],
+    )
+    return Task(
+        id="apps-rscode",
+        title="RSCode",
+        summary="Visual Studio Code rebuilt in Rust: the same editor, opens big projects faster.",
+        category=Category.APPS,
+        subcategory="Development",
+        risk=Risk.MEDIUM,
+        details=[
+            "A port of VS Code 1.150 to native Rust; the extensions keep working.",
+            "Linux builds are a preview: webviews only in X11 sessions, no self-update. "
+            "Needs glibc 2.39 or newer (Fedora 40, Ubuntu 24.04, Debian 13).",
+            "Not on Flathub, so it comes as the developers' AppImage, together with "
+            "WebKitGTK 4.1, GTK 3 and OpenSSL 3 from the system repositories.",
+            f"The newest release lands in ~/{RSCODE_APPIMAGE}.",
+            "Running an AppImage needs FUSE (the fuse2 package on most distributions).",
+            "With Gear Lever installed (System tools), the file is handed over to it "
+            "automatically: menu entry, managed updates.",
+        ],
+        steps=[
+            Install(["curl", *deps], optional=True),
+            Shell(
+                _github_appimage_script(
+                    "rokartur/rscode", RSCODE_APPIMAGE, r"RSCode-[^\"]*-linux-$short\.AppImage"
+                ),
+                root=False,
+            ),
+            _gearlever_integrate(RSCODE_APPIMAGE),
+        ],
+        undo_steps=_appimage_remove_steps("rscode", RSCODE_APPIMAGE),
+        detect=_appimage_detect("rscode", RSCODE_APPIMAGE),
+        available=lambda sys_: sys_.architecture in ("x86_64", "aarch64"),
+    )
+
+
+FLATHUB_ICON = "https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/{}.png"
+_RAW = "https://raw.githubusercontent.com/"
+# Icons for the apps installed outside Flathub, from each project's repository.
+_ICONS = {
+    "apps-unisic": _RAW + "unisic/unisic/main/resources/icons/unisic.svg",
+    "apps-tuni": _RAW + "unisic/tuni/main/data/icons/hicolor/scalable/apps/dev.unisic.Tuni.svg",
+    "apps-unisend": _RAW
+    + "unisic/unisend/main/packaging/linux/icons/hicolor/128x128/apps/dev.gpui.beeper.png",
+    "apps-sonora": _RAW
+    + "sonorahq/sonora/main/assets/linux/icons/hicolor/128x128/apps/sonora.png",
+    "apps-rscode": _RAW + "rokartur/rscode/main/port/assets/icon.png",
+    "gaming-protonup": FLATHUB_ICON.format("net.davidotek.pupgui2"),
+    "gaming-protonplus": FLATHUB_ICON.format("com.vysp3r.ProtonPlus"),
+    "gaming-heroic": FLATHUB_ICON.format("com.heroicgameslauncher.hgl"),
+    "gaming-bottles": FLATHUB_ICON.format("com.usebottles.bottles"),
+    "apps-extension-manager": FLATHUB_ICON.format("com.mattjakeman.ExtensionManager"),
+}
+
+
+def set_icons(tasks: list[Task]) -> None:
+    for task in tasks:
+        task.icon = task.icon or _ICONS.get(task.id)
 
 
 SONORA_APPIMAGE = ".local/bin/sonora.AppImage"

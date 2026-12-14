@@ -26,15 +26,15 @@
     margin: 0; background: var(--bg); color: var(--fg);
     font: 14px/1.5 system-ui, sans-serif;
     display: grid; grid-template-rows: auto auto 1fr auto auto;
-    grid-template-columns: 220px minmax(320px, 3fr) minmax(280px, 2fr);
+    grid-template-columns: 210px minmax(0, 1fr) minmax(300px, 380px);
     grid-template-areas: "top top top" "intro intro intro" "side list detail"
       "actions actions actions" "log log log";
-    gap: 8px; padding: 0 8px 8px; height: 100vh;
+    gap: 10px; padding: 0 10px 10px; height: 100vh;
   }
   button { font: inherit; color: inherit; background: var(--panel-2); border: none;
     border-radius: 6px; padding: 6px 14px; cursor: pointer; }
   button:hover { background: var(--hover); }
-  button:focus-visible, input:focus-visible, .row:focus-visible {
+  button:focus-visible, input:focus-visible {
     outline: 2px solid var(--cyan); outline-offset: 1px; }
   button:disabled { opacity: .45; cursor: default; }
   input[type=text], input[type=search] {
@@ -51,34 +51,54 @@
 
   .pane { background: var(--surface); border: 1px solid var(--border);
     border-radius: 8px; overflow: auto; }
-  nav { grid-area: side; padding: 6px; }
+  nav { grid-area: side; padding: 8px; }
   nav button { display: flex; width: 100%; text-align: left; background: none;
-    padding: 6px 10px; border-radius: 6px; gap: 6px; }
+    padding: 7px 10px; border-radius: 6px; gap: 6px; }
   nav button .n { margin-left: auto; color: var(--cyan); }
-  nav button.active { background: var(--panel-2); }
+  nav button.active { background: var(--panel-2); font-weight: 600; }
   nav button:hover { background: var(--hover); }
+  nav hr { border: none; border-top: 1px solid var(--panel-2); margin: 8px 4px; }
 
-  main { grid-area: list; padding: 6px; }
-  .group > .head { display: flex; align-items: center; gap: 8px; width: 100%;
-    background: none; font-weight: 600; padding: 6px 10px; }
-  .group > .head::before { content: "▸"; color: var(--cyan); }
-  .group.open > .head::before { content: "▾"; }
-  .group > .head .n { color: var(--muted); font-weight: 400; }
-  .group > .head .sel { color: var(--cyan); font-weight: 400; }
-  .group > .body { display: none; }
-  .group.open > .body { display: block; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 14px;
-    border-radius: 6px; cursor: pointer; }
-  .row:hover { background: var(--hover); }
-  .row.current { background: var(--panel-2); }
-  .row .mark { width: 1em; text-align: center; }
-  .row .mark.ok { color: var(--green); }
-  .row .mark.med { color: var(--amber); }
-  .row .mark.high { color: var(--red); }
-  .row .mark.rm { color: var(--red); }
-  .row .rmtag { color: var(--red); font-size: 12px; }
-  .row.applied .title { color: var(--muted); }
-  .row input { accent-color: var(--blue); }
+  main { grid-area: list; padding: 0 14px 14px; }
+  main.pane { background: none; border: none; }
+  .sect > h2 { display: flex; gap: 10px; align-items: baseline; margin: 16px 2px 8px;
+    font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .05em; }
+  .sect > h2 .sel { color: var(--cyan); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .card { position: relative; display: flex; gap: 12px; align-items: flex-start;
+    padding: 12px 34px 12px 12px; border-radius: 10px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--panel-2);
+    transition: border-color .12s, background-color .12s; }
+  .card:hover { background: var(--panel); }
+  .card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+  .card.current { border-color: var(--cyan); }
+  .card.picked { border-color: var(--blue);
+    background: color-mix(in srgb, var(--blue) 12%, var(--surface)); }
+  .card.removing { border-color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, var(--surface)); }
+  .card .txt { min-width: 0; flex: 1; }
+  .card .title { display: block; font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
+  .card .sum { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .card .chips:empty { display: none; }
+  .tick { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px;
+    border-radius: 50%; border: 2px solid var(--hover); display: grid; place-items: center;
+    font-size: 11px; line-height: 1; color: var(--bg); }
+  .card.picked .tick { background: var(--blue); border-color: var(--blue); }
+  .card.removing .tick { background: var(--red); border-color: var(--red); }
+  .chip { font-size: 11.5px; border-radius: 999px; padding: 0 8px; background: var(--panel-2);
+    color: var(--muted); }
+  .chip.ok { color: var(--green); } .chip.med { color: var(--amber); }
+  .chip.high, .chip.rm { color: var(--red); }
+  /* Letter tile underneath; the icon covers it once it loads, and is dropped if it fails. */
+  .ico { position: relative; flex: none; width: 40px; height: 40px; border-radius: 10px;
+    display: grid; place-items: center; overflow: hidden; background: var(--panel-2);
+    color: var(--cyan); font-weight: 700; font-size: 17px; }
+  .ico.has { background: none; color: transparent; }
+  .ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .ico.big { width: 56px; height: 56px; border-radius: 14px; font-size: 24px; }
 
   #intro { grid-area: intro; padding: 10px 14px; background: var(--panel);
     border: 1px solid var(--panel-2); border-radius: 8px; display: none; }
@@ -86,8 +106,12 @@
   #intro ol { margin: 6px 0 0; padding-left: 20px; }
   #intro .dismiss { float: right; margin-left: 12px; }
 
-  aside { grid-area: detail; padding: 14px 18px; }
-  aside h2 { margin: 0 0 8px; font-size: 16px; }
+  aside { grid-area: detail; padding: 16px 18px; }
+  aside .hero { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  aside h2 { margin: 0 0 4px; font-size: 18px; }
+  aside .pick { width: 100%; margin: 12px 0 4px; padding: 9px 14px; font-weight: 600;
+    background: var(--blue); color: var(--bg); }
+  aside .pick.on { background: var(--panel-2); color: var(--fg); }
   aside .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   aside .badge { border-radius: 999px; padding: 1px 10px; font-size: 12px;
     background: var(--panel-2); color: var(--muted); }
@@ -106,12 +130,28 @@
     border-radius: 6px; padding: 8px 10px; overflow-x: auto; font-size: 12.5px; }
   aside pre span { color: var(--muted); }
 
-  .actions { grid-area: actions; display: flex; align-items: center; gap: 8px; }
+  .actions { grid-area: actions; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border-radius: 10px; padding: 8px 10px; }
   .actions .lbl { color: var(--muted); margin-left: 8px; }
   .actions .quick { background: var(--magenta); color: var(--bg); font-weight: 600; }
-  .actions .run { background: var(--green); color: var(--bg); font-weight: 700; }
+  .actions .run { background: var(--green); color: var(--bg); font-weight: 700; padding: 8px 18px; }
   .actions .count { margin-left: auto; color: var(--muted); }
-  .actions .dry.off { color: var(--amber); font-weight: 600; }
+  /* Switch after Arc's (uiarc.dev): 42px track, 18px thumb, 18px travel, a short
+     stretch while pressed. */
+  .switch { display: inline-flex; align-items: center; gap: 8px; background: none; padding: 4px 8px; }
+  .switch:hover { background: var(--hover); }
+  .switch .track { width: 42px; height: 24px; padding: 3px; border-radius: 999px;
+    background: var(--amber); transition: background-color .2s ease; }
+  .switch .thumb { display: block; width: 18px; height: 18px; border-radius: 999px;
+    background: var(--bg); transition: transform .22s cubic-bezier(.2, .8, .2, 1), width .12s ease; }
+  .switch:active .thumb { width: 23px; }
+  .switch[aria-checked="true"] .track { background: var(--green); }
+  .switch[aria-checked="true"] .thumb { transform: translateX(18px); }
+  .switch[aria-checked="true"]:active .thumb { transform: translateX(13px); }
+  .switch[aria-checked="false"] .lbl2 { color: var(--amber); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) {
+    .switch .track, .switch .thumb, .card { transition: none; }
+  }
 
   #logwrap { grid-area: log; display: none; max-height: 200px; }
   #logwrap.show { display: block; }
@@ -154,36 +194,37 @@
   <span class="brand">uniscript</span>
   <input type="search" id="search" placeholder="search the tasks">
   <span class="sys" id="sys"></span>
+  <button id="btn-restore"
+    title="Put configuration files back the way a previous run found them.">Restore</button>
 </header>
 <div id="intro">
   <button class="dismiss" id="intro-close">Got it</button>
   <strong>New here? Three steps:</strong>
   <ol>
-    <li>Tick the tasks you want; the right pane explains each one.</li>
-    <li>Press <strong>Run</strong> to read the exact commands first.</li>
+    <li>Click what you want; a blue border means it is picked, the right pane explains it.</li>
+    <li>Press <strong>Review and run</strong> to read the exact commands first.</li>
     <li>Confirm, and only then anything happens. With <strong>Dry run</strong> on,
       nothing is ever changed. Quick setup picks a sensible starter set for you.</li>
   </ol>
 </div>
 <nav class="pane" id="nav"></nav>
 <main class="pane" id="list"></main>
-<aside class="pane" id="detail"><p style="color:var(--muted)">Pick a task to see what it does.</p></aside>
+<aside class="pane" id="detail"><p style="color:var(--muted)">Click anything to pick it and see what it does.</p></aside>
 <div class="actions">
   <button class="quick" id="btn-quick"
     title="A guided post-install baseline for this machine: repositories, drivers, codecs, update and the safe tweaks.">Quick setup</button>
-  <button class="run" id="btn-run" disabled
-    title="Show the full plan of commands, then run the selected tasks.">Run 0</button>
-  <button class="dry" id="btn-dry"
-    title="With dry run on, nothing is changed: every command and file diff is only printed.">Dry run: on</button>
-  <span class="lbl">Select:</span>
+  <span class="lbl">Add:</span>
   <button id="btn-ess"
-    title="Select every recommended task that is not done yet: repositories, codecs, the safe tweaks.">Recommended</button>
+    title="Add every recommended task that is not done yet: repositories, codecs, the safe tweaks.">Recommended</button>
   <button id="btn-gaming"
-    title="Select the recommended set plus the gaming stack: Heroic, Bottles, Proton managers, MangoHud.">Gaming set</button>
-  <button id="btn-none" title="Clear the selection.">None</button>
-  <button id="btn-restore"
-    title="Put configuration files back the way a previous run found them.">Restore</button>
+    title="Add the recommended set plus the gaming stack: Heroic, Bottles, Proton managers, MangoHud.">Gaming set</button>
+  <button id="btn-none" title="Clear the selection.">Clear</button>
   <span class="count" id="count"></span>
+  <button class="switch" id="btn-dry" role="switch" aria-checked="true"
+    title="With dry run on, nothing is changed: every command and file diff is only printed.">
+    <span class="track"><span class="thumb"></span></span><span class="lbl2" id="dry-label">Dry run</span></button>
+  <button class="run" id="btn-run" disabled
+    title="Show the full plan of commands, then run the selected tasks.">Review and run</button>
 </div>
 <div id="logwrap">
   <div class="bar">
@@ -250,60 +291,94 @@ function render() {
   if (currentTask) renderDetail(state.tasks.find((t) => t.id === currentTask));
 }
 
+const PICKED = "__picked";  // nav entry listing everything picked, across categories
+
 function renderNav() {
+  const picked = selected.size + removeSet.size;
   $("nav").innerHTML = state.categories.map((c) => {
-    const n = tasksOf(c.name).filter((t) => selected.has(t.id)).length;
+    const n = tasksOf(c.name).filter((t) => selected.has(t.id) || removeSet.has(t.id)).length;
     return `<button data-cat="${c.name}" class="${c.name === activeCategory ? "active" : ""}">
       ${esc(c.label)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
-  }).join("");
+  }).join("") + `<hr><button data-cat="${PICKED}" class="${activeCategory === PICKED ? "active" : ""}">
+      Your picks<span class="n">${picked || ""}</span></button>`;
   for (const btn of $("nav").querySelectorAll("button"))
     btn.onclick = () => { activeCategory = btn.dataset.cat; $("search").value = ""; render(); };
 }
 
-function taskRow(t) {
-  const applied = t.applied === true;
+// Icon over a letter tile: the tile shows until the image loads and stays if it fails.
+// Icons already loaded once skip the tile, so a re-render does not flash letters.
+const iconsLoaded = new Set();
+function iconLoaded(img) { iconsLoaded.add(img.getAttribute("src")); img.parentElement.classList.add("has"); }
+function iconTile(t, big = false) {
+  if (!t.icon && t.category !== "APPS") return "";
+  const img = t.icon ? `<img src="${esc(t.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+    onload="iconLoaded(this)" onerror="this.remove()">` : "";
+  const has = t.icon && iconsLoaded.has(t.icon) ? "has" : "";
+  return `<span class="ico ${big ? "big" : ""} ${has}" aria-hidden="true">${esc(t.title[0])}${img}</span>`;
+}
+
+function chipsOf(t) {
+  const chips = [];
+  if (removeSet.has(t.id)) chips.push(`<span class="chip rm">will be uninstalled</span>`);
+  else if (t.applied === true) chips.push(`<span class="chip ok">✓ ${t.category === "APPS" ? "installed" : "done"}</span>`);
+  if (t.risk === "MEDIUM") chips.push(`<span class="chip med">needs care</span>`);
+  if (t.risk === "HIGH") chips.push(`<span class="chip high">risky</span>`);
+  if (t.reboot) chips.push(`<span class="chip">reboot</span>`);
+  return chips.join("");
+}
+
+function card(t) {
+  const picked = selected.has(t.id);
   const removing = removeSet.has(t.id);
-  const [glyph, , cls] = RISK[t.risk] ?? RISK.SAFE;
-  const mark = removing ? `<span class="mark rm">✗</span>`
-    : applied ? `<span class="mark ok">✓</span>`
-    : glyph ? `<span class="mark ${cls}">${glyph}</span>` : `<span class="mark"></span>`;
-  return `<div class="row ${applied ? "applied" : ""} ${t.id === currentTask ? "current" : ""}"
-      data-id="${t.id}" tabindex="0">
-    <input type="checkbox" ${selected.has(t.id) ? "checked" : ""} aria-label="select ${esc(t.title)}">
-    ${mark}<span class="title">${esc(t.title)}</span>${removing ? `<span class="rmtag">uninstall</span>` : ""}</div>`;
+  return `<div class="card ${picked ? "picked" : ""} ${removing ? "removing" : ""}
+      ${t.id === currentTask ? "current" : ""}" data-id="${t.id}" tabindex="0"
+      role="checkbox" aria-checked="${picked}" aria-label="${esc(t.title)}">
+    ${iconTile(t)}
+    <span class="txt"><span class="title">${esc(t.title)}</span>
+      <span class="sum">${esc(t.summary)}</span>
+      <span class="chips">${chipsOf(t)}</span></span>
+    <span class="tick">${removing ? "✗" : picked ? "✓" : ""}</span></div>`;
 }
 
 function renderList() {
   const query = $("search").value.trim();
-  const pool = query ? state.tasks.filter((t) => matches(t, query)) : tasksOf(activeCategory);
-  const groups = new Map();
-  const loose = [];
-  for (const t of pool) (t.subcategory ? (groups.get(t.subcategory) ?? groups.set(t.subcategory, []).get(t.subcategory)) : loose).push(t);
+  const pool = query ? state.tasks.filter((t) => matches(t, query))
+    : activeCategory === PICKED ? state.tasks.filter((t) => selected.has(t.id) || removeSet.has(t.id))
+    : tasksOf(activeCategory);
+  // Loose tasks first under the category name, then one section per subcategory.
+  const sections = new Map();
+  const label = (t) => t.subcategory
+    ?? state.categories.find((c) => c.name === t.category)?.label ?? t.category;
+  for (const t of pool) (sections.get(label(t)) ?? sections.set(label(t), []).get(label(t))).push(t);
   let html = "";
-  for (const [name, tasks] of groups) {
+  for (const [name, tasks] of sections) {
     const chosen = tasks.filter((t) => selected.has(t.id)).length;
-    html += `<div class="group ${query || openGroups.has(name) ? "open" : ""}" data-group="${esc(name)}">
-      <button class="head">${esc(name)} <span class="n">${tasks.length}</span>
-        ${chosen ? `<span class="sel">${chosen} ✓</span>` : ""}</button>
-      <div class="body">${tasks.map(taskRow).join("")}</div></div>`;
+    html += `<section class="sect"><h2>${esc(name)}
+      ${chosen ? `<span class="sel">${chosen} picked</span>` : ""}</h2>
+      <div class="grid">${tasks.map(card).join("")}</div></section>`;
   }
-  html += loose.map(taskRow).join("");
-  $("list").innerHTML = html || `<p style="color:var(--muted);padding:10px">Nothing matches.</p>`;
-  for (const head of $("list").querySelectorAll(".group > .head"))
-    head.onclick = () => {
-      const name = head.parentElement.dataset.group;
-      openGroups.has(name) ? openGroups.delete(name) : openGroups.add(name);
-      head.parentElement.classList.toggle("open");
+  const empty = activeCategory === PICKED && !query
+    ? "Nothing picked yet. Click a task in any category to add it."
+    : "Nothing matches.";
+  $("list").innerHTML = html || `<p style="color:var(--muted);padding:16px 4px">${empty}</p>`;
+  for (const el of $("list").querySelectorAll(".card")) {
+    const id = el.dataset.id;
+    el.onclick = () => activate(id);
+    el.onkeydown = (event) => {
+      if (event.key === " " || event.key === "Enter") { event.preventDefault(); activate(id); }
     };
-  for (const row of $("list").querySelectorAll(".row")) {
-    const id = row.dataset.id;
-    row.querySelector("input").onclick = (event) => { event.stopPropagation(); toggle(id); };
-    row.onclick = () => { currentTask = id; renderDetail(state.tasks.find((t) => t.id === id));
-      $("list").querySelector(".row.current")?.classList.remove("current"); row.classList.add("current"); };
-    row.onkeydown = (event) => { if (event.key === " ") { event.preventDefault(); toggle(id); } };
   }
 }
-const openGroups = new Set();
+
+// One click picks a task and shows it. Done tasks and uninstall marks only show:
+// running them again or keeping them is a choice made in the detail pane.
+function activate(id) {
+  const t = state.tasks.find((task) => task.id === id);
+  currentTask = id;
+  if (t.applied !== true && !removeSet.has(id)) toggle(id);
+  else render();
+  $("list").querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.focus();
+}
 
 function toggle(id) {
   selected.has(id) ? selected.delete(id) : selected.add(id);
@@ -323,9 +398,13 @@ function renderDetail(t) {
   if (removing) badges.push(`<span class="badge high">✗ marked to uninstall</span>`);
   const preview = removing ? t.undo_preview : t.preview;
   const previewTitle = removing ? "What uninstalling will do" : "What will be done";
-  $("detail").innerHTML = `<h2>${esc(t.title)}</h2>
-    <div class="badges">${badges.join("")}</div>
+  const picked = selected.has(t.id);
+  const pickLabel = picked ? "Remove from your picks"
+    : t.applied === true ? "Run it again" : "Add to your picks";
+  $("detail").innerHTML = `<div class="hero">${iconTile(t, true)}<div>
+      <h2>${esc(t.title)}</h2><div class="badges">${badges.join("")}</div></div></div>
     <p>${esc(t.summary)}</p>
+    ${removing ? "" : `<button type="button" class="pick ${picked ? "on" : ""}" id="btn-pick">${pickLabel}</button>`}
     ${t.dual && !removing ? `<div class="sourcepick">
       <span style="color:var(--muted)">Install as</span>
       <button type="button" id="src-flatpak" class="${flatpak ? "picked" : ""}">Flatpak</button>
@@ -345,6 +424,7 @@ function renderDetail(t) {
     $("src-native").onclick = () => { delete sourceMap[t.id]; renderDetail(t); };
   }
   const uninst = $("btn-uninst");
+  if ($("btn-pick")) $("btn-pick").onclick = () => toggle(t.id);
   if (uninst) uninst.onclick = () => {
     if (removeSet.has(t.id)) removeSet.delete(t.id);
     else { removeSet.add(t.id); selected.delete(t.id); }
@@ -355,12 +435,13 @@ function renderDetail(t) {
 function renderActions() {
   const total = selected.size + removeSet.size;
   $("btn-run").textContent = removeSet.size
-    ? `Run ${selected.size} + uninstall ${removeSet.size}` : `Run ${selected.size}`;
+    ? `Review and run (${selected.size} + ${removeSet.size} uninstall)`
+    : `Review and run (${selected.size})`;
   $("btn-run").disabled = total === 0 || polling !== null;
   $("btn-quick").disabled = polling !== null;
   $("btn-restore").disabled = polling !== null;
-  $("btn-dry").textContent = `Dry run: ${dryRun ? "on" : "OFF"}`;
-  $("btn-dry").classList.toggle("off", !dryRun);
+  $("btn-dry").setAttribute("aria-checked", String(dryRun));
+  $("dry-label").textContent = dryRun ? "Dry run: nothing changes" : "Dry run off: changes the system";
   const pendingDefaults = state.tasks.filter((t) => t.default && t.applied !== true).length;
   const pendingGaming = state.tasks.filter((t) => (t.default || t.gaming) && t.applied !== true).length;
   $("btn-ess").textContent = `Recommended (${pendingDefaults})`;

@@ -85,6 +85,8 @@ hardware (repositories, the NVIDIA driver when the card is there, codecs, a
 full update, the safe tweaks) selected in one click, always behind the same
 plan-and-confirm step. Keep the terminal open: the administrator password is
 still asked there, never in the browser.
+Applications show their icons, loaded from Flathub and from each project's
+GitHub repository, so the browser contacts those two hosts.
 
 ## Safety
 

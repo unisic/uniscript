@@ -44,6 +44,7 @@ def build_tasks(system: System) -> list[Task]:
         tasks.extend(builder(system))
 
     tasks.extend(common.build(system))
+    common.set_icons(tasks)
 
     available = [task for task in tasks if task.is_available(system)]
     # Tasks without a subcategory come first, then the subcategories in
