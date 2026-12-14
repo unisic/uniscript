@@ -2252,6 +2252,8 @@ _ICONS = {
     "apps-sonora": _RAW
     + "sonorahq/sonora/main/assets/linux/icons/hicolor/128x128/apps/sonora.png",
     "apps-rscode": _RAW + "rokartur/rscode/main/port/assets/icon.png",
+    "apps-helium": _RAW + "imputnet/helium/main/resources/branding/app_icon/raw.png",
+    "apps-kvantum": _RAW + "tsujan/Kvantum/master/Kvantum/kvantumpreview/data/kvantum.svg",
     "gaming-protonup": FLATHUB_ICON.format("net.davidotek.pupgui2"),
     "gaming-protonplus": FLATHUB_ICON.format("com.vysp3r.ProtonPlus"),
     "gaming-heroic": FLATHUB_ICON.format("com.heroicgameslauncher.hgl"),

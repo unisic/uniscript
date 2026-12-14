@@ -321,8 +321,11 @@ function chipsOf(t) {
   const chips = [];
   if (removeSet.has(t.id)) chips.push(`<span class="chip rm">will be uninstalled</span>`);
   else if (t.applied === true) chips.push(`<span class="chip ok">✓ ${t.category === "APPS" ? "installed" : "done"}</span>`);
-  if (t.risk === "MEDIUM") chips.push(`<span class="chip med">needs care</span>`);
-  if (t.risk === "HIGH") chips.push(`<span class="chip high">risky</span>`);
+  // Applications skip the risk chips, see renderDetail.
+  if (t.category !== "APPS") {
+    if (t.risk === "MEDIUM") chips.push(`<span class="chip med">needs care</span>`);
+    if (t.risk === "HIGH") chips.push(`<span class="chip high">risky</span>`);
+  }
   if (t.reboot) chips.push(`<span class="chip">reboot</span>`);
   return chips.join("");
 }
@@ -388,7 +391,9 @@ function toggle(id) {
 function renderDetail(t) {
   if (!t) return;
   const [glyph, label, cls] = RISK[t.risk] ?? RISK.SAFE;
-  const badges = [`<span class="badge ${cls}">${glyph ? glyph + " " : ""}${label}</span>`];
+  // Applications carry no risk label: installing one is routine, a warning still shows below.
+  const badges = t.category === "APPS" ? []
+    : [`<span class="badge ${cls}">${glyph ? glyph + " " : ""}${label}</span>`];
   if (t.applied === true) badges.push(`<span class="badge ok">✓ already applied</span>`);
   if (t.reboot) badges.push(`<span class="badge med">needs a reboot</span>`);
   if (t.default) badges.push(`<span class="badge">essentials</span>`);
