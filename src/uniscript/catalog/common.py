@@ -1980,6 +1980,7 @@ def _app_tasks(system: System) -> list[Task]:
     tasks.append(_unisend_task(system))
     tasks.append(_sonora_task(system))
     tasks.append(_rscode_task(system))
+    tasks.append(_edunote_task(system))
     tasks.extend(_desktop_tool_tasks(system))
     tasks.extend(_terminal_tasks(system))
     return tasks
@@ -2360,6 +2361,46 @@ _ICONS = {
 def set_icons(tasks: list[Task]) -> None:
     for task in tasks:
         task.icon = task.icon or _ICONS.get(task.id)
+
+
+EDUNOTE_APPIMAGE = ".local/bin/edunote.AppImage"
+
+
+def _edunote_task(system: System) -> Task:
+    return Task(
+        id="apps-edunote",
+        title="EduNote",
+        summary="Study notes: handwriting on A4 pages, live Markdown, a PDF reader beside "
+        "the note, flashcards.",
+        category=Category.APPS,
+        subcategory="Office and documents",
+        risk=Risk.MEDIUM,
+        details=[
+            "Made for a tablet with a stylus and for the computer; PDF highlights and "
+            "quotes, built-in OCR for scans, tasks, flashcards and an AI assistant.",
+            "Not on Flathub, so it comes as the developer's AppImage from "
+            "github.com/D3anDark/edunote-releases; it updates itself afterwards.",
+            f"The newest release lands in ~/{EDUNOTE_APPIMAGE}.",
+            "Running an AppImage needs FUSE (the fuse2 package on most distributions).",
+            "With Gear Lever installed (System tools), the file is handed over to it "
+            "automatically: menu entry, managed updates.",
+            "x86_64 only.",
+        ],
+        steps=[
+            Install(["curl"], optional=True),
+            Shell(
+                _github_appimage_script(
+                    "D3anDark/edunote-releases", EDUNOTE_APPIMAGE, r"EduNote-x86_64\.AppImage"
+                ),
+                root=False,
+            ),
+            _gearlever_integrate(EDUNOTE_APPIMAGE),
+        ],
+        undo_steps=_appimage_remove_steps("edunote", EDUNOTE_APPIMAGE),
+        detect=_appimage_detect("edunote", EDUNOTE_APPIMAGE),
+        available=lambda sys_: sys_.architecture == "x86_64",
+        icon="https://raw.githubusercontent.com/D3anDark/edunote-releases/main/icon.png",
+    )
 
 
 SONORA_APPIMAGE = ".local/bin/sonora.AppImage"
