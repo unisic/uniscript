@@ -46,21 +46,25 @@ if [ "${UNISCRIPT_SYSTEM_PYTHON:-0}" = "1" ]; then
     exec env PYTHONPATH="$SCRIPT_DIR/src${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" -m uniscript "$@"
 fi
 
-if [ ! -x "$VENV/bin/python" ]; then
+# A venv points at the interpreter that created it; once that Python is upgraded
+# or removed the venv is dead and has to be rebuilt from scratch.
+if ! "$VENV/bin/python" -c '' >/dev/null 2>&1; then
     PYTHON="$(find_python)" || die 'no python 3.11 or newer was found'
     printf 'uniscript: creating the environment in %s\n' "$VENV" >&2
     mkdir -p "$(dirname "$VENV")"
-    if ! "$PYTHON" -m venv "$VENV"; then
+    if ! "$PYTHON" -m venv --clear "$VENV"; then
         printf 'uniscript: the environment could not be created. The venv module is missing:\n' >&2
         venv_hint
         exit 1
     fi
 fi
 
-WANT="$(requirements_stamp)"
+# The Python version is part of the stamp: packages installed for one minor
+# version are invisible to the next.
+WANT="$(requirements_stamp) $("$VENV/bin/python" -c 'import sys; print(*sys.version_info[:2], sep=".")')"
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$WANT" ]; then
     printf 'uniscript: installing the dependencies (textual)\n' >&2
-    if ! "$VENV/bin/python" -m pip install --quiet --upgrade -r "$REQUIREMENTS"; then
+    if ! "$VENV/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade -r "$REQUIREMENTS"; then
         die 'installing the dependencies failed, check your network connection'
     fi
     printf '%s' "$WANT" >"$STAMP"
