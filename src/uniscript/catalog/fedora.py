@@ -10,6 +10,9 @@ What changed compared to older guides:
 
 from __future__ import annotations
 
+import shlex
+from pathlib import Path
+
 from ..core.context import ExecContext
 from ..core.system import System
 from ..core.tasks import (
@@ -21,6 +24,7 @@ from ..core.tasks import (
     Note,
     Risk,
     Run,
+    Shell,
     Step,
     Task,
     WriteFile,
@@ -136,6 +140,93 @@ async def _remove_old_kernels(ctx: ExecContext) -> None:
         return
     ctx.log(f"to remove: {len(packages)} kernel packages", "info")
     await ctx.run(["dnf", "remove", "-y", *packages], root=True)
+
+
+FORTNITE_URL = "https://deandark.me/FortniteOnLinux/script.sh"
+# The script installs itself here for its daily timer, so running it from here is the same run.
+FORTNITE_SCRIPT = "/usr/local/sbin/fortnite-on-linux"
+FORTNITE_KEY = "/etc/pki/ublue/public_key.der"
+FORTNITE_HELPER = ".local/share/uniscript/fortnite-next-step.sh"
+FORTNITE_AUTOSTART = ".config/autostart/uniscript-fortnite.desktop"
+FORTNITE_MOK_STEPS = (
+    "Reboot now. Before Fedora starts, a blue MOK Manager screen appears only once, so "
+    "stay there: Enroll MOK, Continue, Yes, type the password universalblue (US keyboard, "
+    "nothing shows while typing), Reboot. After the reboot a window tells you the last step."
+)
+FORTNITE_DONE = (
+    "Fortnite on Linux finished. Reboot before playing so the new kernel and the signed "
+    "NVIDIA driver load. Updates are automatic from now on; when a notification says "
+    '"NVIDIA driver updated", reboot again.'
+)
+FORTNITE_ENROLLED = (
+    "The Universal Blue key is enrolled. Last step: in uniscript pick Fortnite on Linux and "
+    "run it again (or in a terminal: sudo fortnite-on-linux). Answer y when it asks to remove "
+    "the current NVIDIA drivers, wait for Update finished, then reboot."
+)
+FORTNITE_MISSED = (
+    "The Universal Blue key is not enrolled yet: the blue MOK Manager screen was missed or the "
+    "password was wrong. Run Fortnite on Linux in uniscript again and follow the window it shows."
+)
+# With a message it shows that message; without one it is the after-reboot check run once
+# from autostart. kdialog on KDE, zenity on GNOME and others, a notification as the fallback.
+FORTNITE_HELPER_SCRIPT = f"""#!/bin/sh
+# Written by uniscript (Fortnite on Linux): shows the next step in a window.
+title="Fortnite on Linux"
+say() {{
+    case "${{XDG_CURRENT_DESKTOP:-}}" in
+        *KDE*) if command -v kdialog >/dev/null; then
+            kdialog --title "$title" --msgbox "$1"; return
+        fi ;;
+    esac
+    if command -v zenity >/dev/null; then zenity --info --width=460 --title="$title" --text="$1"
+    elif command -v kdialog >/dev/null; then kdialog --title "$title" --msgbox "$1"
+    else notify-send -u critical -a "$title" "$title" "$1"
+    fi
+}}
+if [ -n "${{1:-}}" ]; then say "$1"; exit 0; fi
+rm -f "$HOME/{FORTNITE_AUTOSTART}"
+case "$(mokutil --test-key {FORTNITE_KEY} 2>&1)" in
+    *"is already enrolled"*) say {shlex.quote(FORTNITE_ENROLLED)} ;;
+    *) say {shlex.quote(FORTNITE_MISSED)} ;;
+esac
+"""
+
+
+def _fortnite_autostart(helper: Path) -> str:
+    return (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=Fortnite on Linux: next step\n"
+        f"Exec={helper}\n"
+        "NoDisplay=true\n"
+        "X-GNOME-Autostart-enabled=true\n"
+    )
+
+
+async def _fortnite_next_step(ctx: ExecContext) -> None:
+    """Read where the script stopped and show what to do next in a desktop window."""
+    if ctx.dry_run:
+        ctx.log("would read mokutil --test-key and show the next step in a window", "dry")
+        return
+    helper = ctx.system.home / FORTNITE_HELPER
+    autostart = ctx.system.home / FORTNITE_AUTOSTART
+    # mokutil exits 1 even when the key is enrolled, so read its text only.
+    status = await ctx.capture(["sh", "-c", f"mokutil --test-key {FORTNITE_KEY} 2>&1; true"])
+    if "is already in the enrollment request" in status:
+        message = FORTNITE_MOK_STEPS
+        await ctx.write_file(helper, FORTNITE_HELPER_SCRIPT, root=False, mode="0755")
+        await ctx.write_file(autostart, _fortnite_autostart(helper), root=False)
+    elif "is already enrolled" in status and Path("/var/lib/fortnite-on-linux/image").exists():
+        message = FORTNITE_DONE
+        await ctx.write_file(helper, FORTNITE_HELPER_SCRIPT, root=False, mode="0755")
+        if autostart.exists():
+            await ctx.run(["rm", "-f", str(autostart)])
+    else:
+        ctx.log("the script stopped before the end, its output in the terminal says why", "warn")
+        return
+    ctx.note(message)
+    # setsid -f: the window stays open after uniscript moves on or exits.
+    await ctx.run(["setsid", "-f", "sh", str(helper), message], allow_fail=True)
 
 
 def _nvidia_steps(system: System) -> list[Step]:
@@ -651,6 +742,63 @@ def build(system: System) -> list[Task]:
             detect=lambda probe, sys_: probe.has_package("steam"),
         )
     )
+
+    nvidia_gpu = next((gpu for gpu in system.gpus if gpu.vendor == "nvidia"), None)
+    if nvidia_gpu and nvidia_gpu.open_kernel_module_capable and not system.is_atomic:
+        tasks.append(
+            Task(
+                id="fedora-fortnite",
+                title="Fortnite on Linux",
+                summary=(
+                    "Signed Universal Blue NVIDIA driver, so Fortnite's anti-cheat lets you in "
+                    "with Secure Boot on."
+                ),
+                category=Category.APPS,
+                subcategory="Gaming",
+                risk=Risk.HIGH,
+                tags=frozenset({"gaming"}),
+                warning=(
+                    "Replaces the RPM Fusion NVIDIA driver and the kernel, so do not pick "
+                    "NVIDIA driver from RPM Fusion with it. Needs Secure Boot on and two runs "
+                    "with a reboot between them: a window tells you each next step."
+                ),
+                details=[
+                    f"Runs {FORTNITE_URL} (deandark.me/FortniteOnLinux), installed as "
+                    f"{FORTNITE_SCRIPT}.",
+                    "First run: enrolls the Universal Blue key. A window explains the blue "
+                    "MOK Manager screen you get after the reboot (password universalblue).",
+                    "After that reboot a window opens by itself with the last step: run this "
+                    "task again. It asks once before removing the current NVIDIA driver, in "
+                    "the terminal.",
+                    "Then Fedora, the kernel and the driver update by themselves once a day.",
+                    f"Undo: sudo {FORTNITE_SCRIPT} --restore brings back the RPM Fusion driver.",
+                    "Secure Boot now: "
+                    + ("on." if system.secure_boot else "off, turn it on in BIOS first."),
+                ],
+                steps=[
+                    Shell(
+                        f"curl -fsSL {FORTNITE_URL} -o {FORTNITE_SCRIPT}.tmp && "
+                        f"chmod 755 {FORTNITE_SCRIPT}.tmp && "
+                        f"mv {FORTNITE_SCRIPT}.tmp {FORTNITE_SCRIPT}"
+                    ),
+                    Interactive(
+                        [FORTNITE_SCRIPT],
+                        "Fortnite on Linux asks before it removes the NVIDIA driver",
+                    ),
+                    Custom(
+                        "show the next step in a desktop window", _fortnite_next_step, root=False
+                    ),
+                ],
+                undo_steps=[
+                    Interactive(
+                        [FORTNITE_SCRIPT, "--restore"],
+                        "Going back to the RPM Fusion NVIDIA driver",
+                    )
+                ],
+                reboot=True,
+                detect=lambda probe, sys_: Path("/var/lib/fortnite-on-linux/image").exists(),
+            )
+        )
 
     tasks.append(
         Task(
