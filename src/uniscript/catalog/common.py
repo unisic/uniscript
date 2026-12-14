@@ -1330,6 +1330,10 @@ def _native_app_packages(system: System) -> dict[str, list[str]]:
         ("apps-boxes", "gnome-boxes"),
         ("apps-easyeffects", "easyeffects"),
         ("apps-remmina", "remmina"),
+        ("apps-gapless", "g4music"),
+        ("apps-strawberry", "strawberry"),
+        ("apps-elisa", "elisa-player"),
+        ("apps-fooyin", "fooyin"),
     ]
     if system.os_id == "fedora":
         mapping.update((task_id, [name]) for task_id, name in fedora_only)
@@ -1663,6 +1667,64 @@ def _app_tasks(system: System) -> list[Task]:
                     "An Apple Music client.",
                     ["Needs an Apple Music subscription to play anything."],
                 ),
+                (
+                    "apps-amberol",
+                    "Amberol",
+                    "io.bassi.Amberol",
+                    "Plays the local files you drop on it, and nothing else.",
+                    [],
+                ),
+                (
+                    "apps-gapless",
+                    "Gapless",
+                    "com.github.neithern.g4music",
+                    "A light GTK player for large local collections, gapless playback.",
+                    [],
+                ),
+                (
+                    "apps-strawberry",
+                    "Strawberry",
+                    "org.strawberrymusicplayer.strawberry",
+                    "A collection manager for audiophiles: tag editing, MusicBrainz tags, "
+                    "bit-perfect output.",
+                    [],
+                ),
+                (
+                    "apps-elisa",
+                    "Elisa",
+                    "org.kde.elisa",
+                    "KDE's music player for the local library and internet radio.",
+                    [],
+                ),
+                (
+                    "apps-tauon",
+                    "Tauon",
+                    "com.github.taiko2k.tauonmb",
+                    "A fast player for big local libraries, also plays from Jellyfin, "
+                    "Navidrome, Subsonic and Plex.",
+                    [],
+                ),
+                (
+                    "apps-fooyin",
+                    "fooyin",
+                    "org.fooyin.fooyin",
+                    "A player built around customization: arrange the layout from a blank canvas.",
+                    [],
+                ),
+                (
+                    "apps-feishin",
+                    "Feishin",
+                    "org.jeffvli.feishin",
+                    "A client for your own Jellyfin, Navidrome or OpenSubsonic server.",
+                    ["Needs a music server to play from."],
+                ),
+                (
+                    "apps-spotube",
+                    "Spotube",
+                    "com.github.KRTirtho.Spotube",
+                    "An open source streaming client: music sources come from community plugins.",
+                    [],
+                ),
             ],
         ),
         (
@@ -1918,6 +1980,7 @@ def _app_tasks(system: System) -> list[Task]:
     tasks.append(_unisic_task(system))
     tasks.append(_tuni_task(system))
     tasks.append(_unisend_task(system))
+    tasks.append(_sonora_task(system))
     tasks.extend(_desktop_tool_tasks(system))
     return tasks
 
@@ -2075,18 +2138,26 @@ def _tuni_task(system: System) -> Task:
     )
 
 
-UNISEND_APPIMAGE = ".local/bin/unisend.AppImage"
+def _github_appimage_script(repo: str, relative_path: str, pattern: str) -> str:
+    """Download the newest AppImage of a GitHub release into the home directory.
 
-_UNISEND_APPIMAGE_SCRIPT = f"""set -euo pipefail
-test "$(uname -m)" = x86_64 || {{ echo "no Unisend build for $(uname -m)" >&2; exit 1; }}
+    pattern is a grep regex for the asset name; $arch in it expands to
+    x86_64 or aarch64, and any other machine stops the script.
+    """
+    return f"""set -euo pipefail
+arch=$(uname -m)
+case "$arch" in x86_64|aarch64) ;; *) echo "no build for $arch" >&2; exit 1 ;; esac
 mkdir -p "$HOME/.local/bin"
-url=$(curl -fsSL https://api.github.com/repos/unisic/unisend/releases/latest \\
-    | grep -o "\\"browser_download_url\\": *\\"[^\\"]*x86_64\\.AppImage\\"" \\
+url=$(curl -fsSL https://api.github.com/repos/{repo}/releases/latest \\
+    | grep -o "\\"browser_download_url\\": *\\"[^\\"]*/{pattern}\\"" \\
     | head -n 1 | cut -d '"' -f 4)
 test -n "$url"
-curl -fL --retry 3 -o "$HOME/{UNISEND_APPIMAGE}" "$url"
-chmod +x "$HOME/{UNISEND_APPIMAGE}"
+curl -fL --retry 3 -o "$HOME/{relative_path}" "$url"
+chmod +x "$HOME/{relative_path}"
 """
+
+
+UNISEND_APPIMAGE = ".local/bin/unisend.AppImage"
 
 
 def _unisend_task(system: System) -> Task:
@@ -2109,12 +2180,54 @@ def _unisend_task(system: System) -> Task:
         ],
         steps=[
             Install(["curl"], optional=True),
-            Shell(_UNISEND_APPIMAGE_SCRIPT, root=False),
+            Shell(
+                _github_appimage_script(
+                    "unisic/unisend", UNISEND_APPIMAGE, r"Unisend-[^\"]*-x86_64\.AppImage"
+                ),
+                root=False,
+            ),
             _gearlever_integrate(UNISEND_APPIMAGE),
         ],
         undo_steps=_appimage_remove_steps("unisend", UNISEND_APPIMAGE),
         detect=_appimage_detect("unisend", UNISEND_APPIMAGE),
         available=lambda sys_: sys_.architecture == "x86_64",
+    )
+
+
+SONORA_APPIMAGE = ".local/bin/sonora.AppImage"
+
+
+def _sonora_task(system: System) -> Task:
+    return Task(
+        id="apps-sonora",
+        title="Sonora",
+        summary="One player for Spotify, Apple Music, YouTube Music, Tidal, Deezer, "
+        "Jellyfin, Plex, Subsonic and local files.",
+        category=Category.APPS,
+        subcategory="Music players",
+        risk=Risk.MEDIUM,
+        details=[
+            "Parametric equalizer with AutoEQ profiles, synced lyrics, downloads and "
+            "offline mode, Last.fm and ListenBrainz scrobbling. Site: sonorahq.org.",
+            "Not on Flathub, so it comes as the developers' AppImage.",
+            f"The newest release lands in ~/{SONORA_APPIMAGE}.",
+            "Running an AppImage needs FUSE (the fuse2 package on most distributions).",
+            "With Gear Lever installed (System tools), the file is handed over to it "
+            "automatically: menu entry, managed updates.",
+        ],
+        steps=[
+            Install(["curl"], optional=True),
+            Shell(
+                _github_appimage_script(
+                    "sonorahq/sonora", SONORA_APPIMAGE, r"sonora-v[^\"]*-$arch\.AppImage"
+                ),
+                root=False,
+            ),
+            _gearlever_integrate(SONORA_APPIMAGE),
+        ],
+        undo_steps=_appimage_remove_steps("sonora", SONORA_APPIMAGE),
+        detect=_appimage_detect("sonora", SONORA_APPIMAGE),
+        available=lambda sys_: sys_.architecture in ("x86_64", "aarch64"),
     )
 
 
