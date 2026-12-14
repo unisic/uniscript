@@ -394,7 +394,9 @@ class HelpScreen(ModalScreen[None]):
 [b]Running[/]
   [$accent]r[/]               show the plan and run
   [$accent]d[/]               toggle dry run
-  [$accent]l[/]               show or hide the log
+  [$accent]l[/]               show or hide the log panel, which opens on its
+                  own with the first run and stays open afterwards
+  [$accent]escape[/]          close the log panel, or abort while tasks run
   [$accent]c[/]               clear the log
   [$accent]q[/]               quit
 

@@ -254,7 +254,9 @@ class UniscriptApp(App[None]):
         Binding("shift+up", "scroll_detail(-1)", "Scroll the description", show=False),
         Binding("left", "nav_left", "Back", show=False),
         Binding("right", "nav_right", "Enter", show=False),
-        Binding("l", "toggle_console", "Log panel", show=False),
+        # Shown in the footer: the panel opens by itself with the first run,
+        # so the key that closes it again has to be visible without the help.
+        Binding("l", "toggle_console", "Log"),
         Binding("c", "clear_log", "Clear log", show=False),
         Binding("escape", "abort", "Abort", show=False),
     ]
@@ -361,7 +363,7 @@ class UniscriptApp(App[None]):
         log.border_title = "Log"
         # The panel appears on its own with the first run, so the way to get
         # rid of it has to be written on the panel itself.
-        log.border_subtitle = "l hides this panel, c clears it"
+        log.border_subtitle = "escape or l closes this panel, c clears it"
         log.can_focus = False
         for button in self.query("#actionbar Button"):
             button.can_focus = False
@@ -1062,6 +1064,12 @@ class UniscriptApp(App[None]):
         if search.has_focus or self._query:
             search.value = ""
             self.query_one("#tasks", TaskList).focus()
+            return
+        # The log stays open after a run so its output can be read; escape is
+        # the key everything else in here closes with, so it closes this too.
+        console = self.query_one("#console", Vertical)
+        if console.display:
+            console.display = False
 
     def action_quit(self) -> None:
         if self._busy:
