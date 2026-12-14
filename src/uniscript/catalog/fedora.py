@@ -110,7 +110,7 @@ async def _swap_ffmpeg(ctx: ExecContext) -> None:
 async def _enable_copr(ctx: ExecContext) -> None:
     value = ctx.input_value()
     if not value:
-        ctx.log("no repository name was given", "warn")
+        ctx.log("no repository or package name was given", "warn")
         return
     # Tokens with a slash are owner/project repositories, the rest are the
     # packages to install once every repository is enabled.
@@ -383,17 +383,13 @@ def build(system: System) -> list[Task]:
                 "package names installed after the repositories are enabled.",
                 "Example: atim/starship starship enables the repository and installs "
                 "the starship package in one go.",
+                "Package names alone install from the COPR repositories already enabled.",
                 "The browser GUI can search COPR and list a project's packages.",
                 "List the enabled ones: dnf copr list. Disable: dnf copr disable owner/project.",
             ],
             prompt=InputPrompt(
                 label="COPR repositories (owner/project) and packages to install",
                 placeholder="for example atim/starship starship",
-                validator=lambda value: (
-                    None
-                    if any("/" in part for part in value.replace(",", " ").split())
-                    else "At least one entry has to look like owner/project."
-                ),
             ),
             steps=[
                 Install(
