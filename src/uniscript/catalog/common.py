@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
+import pwd
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +40,7 @@ RESOLVED_PATH = "/etc/systemd/resolved.conf.d/99-uniscript-dns.conf"
 NOSNAP_PATH = "/etc/apt/preferences.d/99-uniscript-nosnap.pref"
 MANGOHUD_PATH = "~/.config/MangoHud/MangoHud.conf"
 SHELLS_PATH = "/etc/shells"
+SHELL_ENV_FILE = ".config/environment.d/50-uniscript-shell.conf"
 
 HELIUM_KEY = "/etc/apt/keyrings/helium.asc"
 HELIUM_LIST = "/etc/apt/sources.list.d/helium.list"
@@ -889,6 +892,81 @@ async def _register_shell(ctx: ExecContext, target: str) -> None:
     await ctx.write_file(SHELLS_PATH, content.rstrip("\n") + f"\n{target}\n", root=True)
 
 
+def _same_shell(left: str, right: str) -> bool:
+    return os.path.realpath(left) == os.path.realpath(right)
+
+
+async def _passwd_shell(user: str) -> str | None:
+    """The shell recorded for the user right now, read straight from the passwd database.
+
+    Not Probe.login_shell: that one is cached for the whole run, and this has
+    to see the entry chsh has just written. In a thread because an NSS backend
+    can be a network lookup, and this runs on the interface's event loop.
+    """
+    try:
+        entry = await asyncio.to_thread(pwd.getpwnam, user)
+    except KeyError:
+        return None
+    return entry.pw_shell or None
+
+
+async def _manager_shell(ctx: ExecContext) -> str | None:
+    """SHELL as the systemd user manager still has it, or None when unavailable."""
+    output = await ctx.capture(["systemctl", "--user", "show-environment"], timeout=15.0)
+    for line in output.splitlines():
+        if line.startswith("SHELL="):
+            return line.removeprefix("SHELL=")
+    return None
+
+
+async def _sync_session_shell(ctx: ExecContext, target: str) -> None:
+    """Point $SHELL at the new shell, not only the passwd entry.
+
+    Terminal emulators ask $SHELL before they ask the passwd database, and
+    $SHELL is captured once, when the session starts. On a systemd desktop the
+    user manager usually outlives a logout, so it hands the stale value to
+    every program started afterwards. Without this the passwd entry is correct
+    while every new terminal keeps opening the old shell.
+    """
+    if ctx.system.is_root:
+        ctx.note(
+            "uniscript is running as root, so $SHELL was left alone. Only the passwd entry "
+            f"of {ctx.system.user} was changed."
+        )
+        return
+
+    await ctx.write_file(
+        ctx.system.home / SHELL_ENV_FILE,
+        f"{HEADER}SHELL={target}\n",
+        root=False,
+    )
+    if ctx.system.has_systemd and ctx.system.has("systemctl"):
+        await ctx.run(
+            ["systemctl", "--user", "set-environment", f"SHELL={target}"],
+            root=False,
+            allow_fail=True,
+            quiet=True,
+        )
+
+    if ctx.dry_run:
+        return
+    stale: list[str] = []
+    live = os.environ.get("SHELL", "")
+    if live and not _same_shell(live, target):
+        stale.append(f"this terminal has SHELL={live}")
+    # Read back rather than assumed: set-environment is allowed to fail, and
+    # a manager that kept the old value is the whole reason for this note.
+    manager = await _manager_shell(ctx)
+    if manager and not _same_shell(manager, target):
+        stale.append(f"the systemd user manager still has SHELL={manager}")
+    if stale:
+        ctx.note(
+            f"The login shell is {target} from the next login on, but {' and '.join(stale)}. "
+            "Programs already running keep the old one, and a desktop logout often leaves the "
+            "user manager alive with it. Reboot to be sure."
+        )
+
+
 def _switch_shell(name: str) -> Callable[[ExecContext], Awaitable[None]]:
     """Set the login shell of the invoking user, through chsh or usermod."""
 
@@ -901,21 +979,36 @@ def _switch_shell(name: str) -> Callable[[ExecContext], Awaitable[None]]:
         if target is None:
             if ctx.dry_run:
                 ctx.log(f"$ sudo chsh -s <path to {name}> {user}", "dry")
+                ctx.log(f"$ systemctl --user set-environment SHELL=<path to {name}>", "dry")
             else:
                 ctx.log(f"{name} was not found in PATH, the login shell is unchanged", "warn")
             return
-        current = ctx.probe.login_shell
-        if current and os.path.realpath(current) == os.path.realpath(target):
-            ctx.log(f"the login shell is already {current}", "skip")
-            return
-        await _register_shell(ctx, target)
-        argv = (
-            ["chsh", "-s", target, user]
-            if ctx.system.has("chsh")
-            else ["usermod", "-s", target, user]
-        )
-        await ctx.run(argv, root=True)
-        ctx.note(f"The new login shell ({target}) applies after you log out and back in.")
+
+        current = await _passwd_shell(user) or ctx.probe.login_shell
+        if current and _same_shell(current, target):
+            ctx.log(f"the passwd entry is already {current}", "skip")
+        else:
+            await _register_shell(ctx, target)
+            argv = (
+                ["chsh", "-s", target, user]
+                if ctx.system.has("chsh")
+                else ["usermod", "-s", target, user]
+            )
+            await ctx.run(argv, root=True)
+            if not ctx.dry_run:
+                # chsh can exit 0 and change nothing (a PAM refusal, a shell
+                # missing from /etc/shells), and a task that reports "done"
+                # without checking is how a login shell silently stays put.
+                written = await _passwd_shell(user)
+                if written is None or not _same_shell(written, target):
+                    raise CommandFailed(
+                        argv,
+                        1,
+                        [f"the passwd entry of {user} still reads {written or 'nothing'}"],
+                    )
+        # Runs even when the passwd entry already matched: that is the case
+        # where the shell was set earlier and only $SHELL stayed behind.
+        await _sync_session_shell(ctx, target)
 
     return switch
 
@@ -980,7 +1073,11 @@ def _shell_tasks(system: System) -> list[Task]:
         "started uniscript, never for root.",
         "If the shell is not listed in /etc/shells yet, it is added there first. The original "
         "file is backed up.",
-        "The new shell starts working on the next login, the current session keeps the old one.",
+        "The passwd entry is read back afterwards, so a chsh that changed nothing is reported "
+        "as a failure instead of as done.",
+        f"Terminals read $SHELL before the passwd entry, so ~/{SHELL_ENV_FILE} is written and "
+        "the systemd user manager is updated as well. Programs already running keep the old "
+        "shell until you log out, and a desktop logout does not always end the user manager.",
         "Try the shell with its own name first, before you make it the login shell.",
     ]
 
@@ -998,7 +1095,7 @@ def _shell_tasks(system: System) -> list[Task]:
             ],
             steps=[
                 Install(["zsh"], optional=True),
-                Custom("sets zsh as the login shell", _switch_shell("zsh")),
+                Custom("sets zsh as the login shell and points $SHELL at it", _switch_shell("zsh")),
             ],
             detect=lambda probe, sys_: Path(probe.login_shell).name == "zsh",
         ),
@@ -1020,7 +1117,10 @@ def _shell_tasks(system: System) -> list[Task]:
             ],
             steps=[
                 Install(["fish"], optional=True),
-                Custom("sets fish as the login shell", _switch_shell("fish")),
+                Custom(
+                    "sets fish as the login shell and points $SHELL at it",
+                    _switch_shell("fish"),
+                ),
             ],
             detect=lambda probe, sys_: Path(probe.login_shell).name == "fish",
         ),
