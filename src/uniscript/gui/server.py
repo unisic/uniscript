@@ -413,6 +413,7 @@ class GuiServer:
                 "privileges": self.privileges.backend,
             },
             "dry_run": self.dry_run,
+            "running": self.run_manager.running,
             "detecting": not self.applied_ready,
             "quick": quick_setup_ids(self.tasks),
             "categories": [

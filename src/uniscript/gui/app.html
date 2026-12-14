@@ -233,6 +233,8 @@ async function load() {
   if (activeCategory === null) activeCategory = state.categories[0]?.name ?? null;
   $("sys").textContent = state.system.pretty_name + "  |  " + state.system.package_manager;
   render();
+  // A reload during a run picks the log and the progress up again.
+  if (first && state.running) startPolling();
   // The applied-state probe reads the whole package list and finishes a few
   // seconds after start; keep refetching until the checkmarks are real.
   clearTimeout(detectTimer);
@@ -354,7 +356,9 @@ function renderActions() {
   const total = selected.size + removeSet.size;
   $("btn-run").textContent = removeSet.size
     ? `Run ${selected.size} + uninstall ${removeSet.size}` : `Run ${selected.size}`;
-  $("btn-run").disabled = total === 0;
+  $("btn-run").disabled = total === 0 || polling !== null;
+  $("btn-quick").disabled = polling !== null;
+  $("btn-restore").disabled = polling !== null;
   $("btn-dry").textContent = `Dry run: ${dryRun ? "on" : "OFF"}`;
   $("btn-dry").classList.toggle("off", !dryRun);
   const pendingDefaults = state.tasks.filter((t) => t.default && t.applied !== true).length;
@@ -397,7 +401,7 @@ function quickTour() {
   $("dlg-quick").showModal();
   $("q-close").onclick = () => $("dlg-quick").close();
   $("q-select").onclick = () => {
-    selected = new Set(pending);
+    for (const id of pending) selected.add(id);
     $("dlg-quick").close();
     render();
     openPlan();
@@ -441,15 +445,22 @@ function openPlan() {
         <div id="aur-results"></div></div>` : "");
   for (const t of removals)
     html += `<h3 class="fail">Uninstall ${esc(t.title)}</h3><pre>${t.undo_preview.map(esc).join("\n")}</pre>`;
+  // Live runs with warnings or uninstalls need one deliberate tick, so a stray
+  // Enter or double click cannot start them.
+  const needsAck = !dryRun && (warnings.length > 0 || removals.length > 0);
   html += `</div><div class="dfoot">
+    ${needsAck ? `<label style="margin-right:auto"><input type="checkbox" id="p-ack">
+      I read the warnings, change the system</label>` : ""}
     <button id="p-cancel">Cancel</button>
-    <button class="run" id="p-run">${dryRun ? "Dry run" : "Run"}</button></div>`;
+    <button class="run" id="p-run" ${needsAck ? "disabled" : ""}>${dryRun ? "Dry run" : "Run"}</button></div>`;
   $("dlg-plan").innerHTML = html;
   $("dlg-plan").showModal();
   wireCoprSearch();
   wireAurSearch();
+  if (needsAck) $("p-ack").onchange = () => { $("p-run").disabled = !$("p-ack").checked; };
   $("p-cancel").onclick = () => $("dlg-plan").close();
   $("p-run").onclick = async () => {
+    $("p-run").disabled = true;
     const inputs = {};
     for (const t of prompts) inputs[t.id] = $("in-" + t.id).value;
     const response = await fetch(api("/api/run"), {
@@ -459,7 +470,7 @@ function openPlan() {
         inputs, sources: sourceMap }),
     });
     const result = await response.json();
-    if (result.error) { alert(result.error); return; }
+    if (result.error) { alert(result.error); $("p-run").disabled = false; return; }
     $("dlg-plan").close();
     startPolling();
   };
@@ -607,13 +618,20 @@ function startPolling() {
   $("logwrap").classList.add("show");
   $("btn-abort").hidden = false;
   $("btn-log-hide").hidden = true;
-  $("btn-run").disabled = true;
   polling = setInterval(poll, 400);
+  renderActions();
 }
 
 async function poll() {
-  const response = await fetch(api(`/api/log?since=${logIndex}`));
-  const data = await response.json();
+  let data;
+  try {
+    const response = await fetch(api(`/api/log?since=${logIndex}`));
+    data = await response.json();
+  } catch {
+    // Keeps polling: the server may only be busy, and the state comes back with it.
+    $("run-state").textContent = "no connection to uniscript, is its terminal still open?";
+    return;
+  }
   if (data.lines.length) {
     $("log").insertAdjacentHTML("beforeend", data.lines.map((line) =>
       `<div class="${esc(line.level)}">${esc(line.text)}</div>`).join(""));
@@ -668,17 +686,27 @@ $("search").oninput = () => renderList();
 $("btn-quick").onclick = quickTour;
 $("btn-run").onclick = openPlan;
 $("btn-dry").onclick = () => { dryRun = !dryRun; renderActions(); };
+// Presets add to what is already picked; only None clears, and it asks first
+// when that would drop uninstall marks too.
 $("btn-ess").onclick = () => {
-  selected = new Set(state.tasks.filter((t) => t.default && t.applied !== true).map((t) => t.id));
+  for (const t of state.tasks) if (t.default && t.applied !== true) selected.add(t.id);
   render();
 };
 $("btn-gaming").onclick = () => {
-  selected = new Set(state.tasks.filter((t) => (t.default || t.gaming) && t.applied !== true).map((t) => t.id));
+  for (const t of state.tasks) if ((t.default || t.gaming) && t.applied !== true) selected.add(t.id);
   render();
 };
-$("btn-none").onclick = () => { selected = new Set(); removeSet = new Set(); render(); };
+$("btn-none").onclick = () => {
+  selected = new Set();
+  if (!removeSet.size || confirm(`Also drop the ${removeSet.size} applications marked to uninstall?`))
+    removeSet = new Set();
+  render();
+};
 $("btn-restore").onclick = openRestore;
-$("btn-abort").onclick = () => fetch(api("/api/abort"), { method: "POST" });
+$("btn-abort").onclick = () => {
+  if (confirm("Abort the run? The command in progress is stopped at once, its task may be left half done."))
+    fetch(api("/api/abort"), { method: "POST" });
+};
 $("btn-log-hide").onclick = () => $("logwrap").classList.remove("show");
 if (!localStorage.getItem("uniscript-intro-seen")) $("intro").classList.add("show");
 $("intro-close").onclick = () => {
