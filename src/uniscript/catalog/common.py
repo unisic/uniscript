@@ -1647,8 +1647,11 @@ def _app_tasks(system: System) -> list[Task]:
                     "apps-cider",
                     "Cider",
                     "sh.cider.Cider",
-                    "An Apple Music client.",
-                    ["Needs an Apple Music subscription to play anything."],
+                    "Paid: an Apple Music client, bought at cider.sh.",
+                    [
+                        "Cider itself costs money (taproom.cider.sh/purchase).",
+                        "Needs an Apple Music subscription to play anything.",
+                    ],
                 ),
                 (
                     "apps-amberol",
