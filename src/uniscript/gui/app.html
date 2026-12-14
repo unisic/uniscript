@@ -6,19 +6,20 @@
 <title>uniscript</title>
 <link rel="icon" id="favicon" type="image/svg+xml">
 <style>
-  /* Tokyo Night, the same roles as the TUI palette. */
+  /* The icon's palette (Unisic family indigo and lavender); the role names match
+     the TUI palette, and green, amber and red keep its status colors. */
   :root {
-    --bg: #16161e; --surface: #1a1b26; --panel: #24283b; --panel-2: #2f334d;
-    --hover: #3b4261; --fg: #c0caf5; --muted: #565f89; --border: #24283b;
-    --blue: #7aa2f7; --cyan: #7dcfff; --green: #9ece6a; --amber: #e0af68;
-    --red: #f7768e; --magenta: #bb9af7;
+    --bg: #110f26; --surface: #17153b; --panel: #211c4e; --panel-2: #2e236c;
+    --hover: #3a3380; --fg: #e6dcf2; --muted: #9a8fc8; --border: #211c4e;
+    --blue: #a77bff; --cyan: #e2cfee; --green: #9ece6a; --amber: #e0af68;
+    --red: #f7768e; --magenta: #e09ae8;
   }
   @media (prefers-color-scheme: light) {
     :root {
-      --bg: #e1e2e7; --surface: #e9e9ed; --panel: #d3d7e4; --panel-2: #c8cede;
-      --hover: #b9c1d6; --fg: #343b58; --muted: #848cb5; --border: #d3d7e4;
-      --blue: #2e7de9; --cyan: #007197; --green: #587539; --amber: #8c6c3e;
-      --red: #f52a65; --magenta: #9854f1;
+      --bg: #e9e5f3; --surface: #f3f0f9; --panel: #ddd5ef; --panel-2: #cfc4e8;
+      --hover: #c2b4e2; --fg: #2e236c; --muted: #5c518e; --border: #ddd5ef;
+      --blue: #6b3fe0; --cyan: #433d8b; --green: #587539; --amber: #8c6c3e;
+      --red: #f52a65; --magenta: #a03fb8;
     }
   }
   * { box-sizing: border-box; }
@@ -212,7 +213,7 @@
   <strong>New here? Three steps:</strong>
   <ol>
     <li>Click a task to read what it does; click it again, or its circle, to pick it.
-      A blue border means it is picked.</li>
+      A violet border means it is picked.</li>
     <li>Press <strong>Review and run</strong> to read the exact commands first.</li>
     <li>Confirm, and only then anything happens. With <strong>Dry run</strong> on,
       nothing is ever changed. Quick setup picks a sensible starter set for you.</li>
